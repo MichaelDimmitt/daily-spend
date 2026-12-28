@@ -2,3 +2,4 @@
 *.csv
 !fixture.csv
 .DS_Store
+_site/
