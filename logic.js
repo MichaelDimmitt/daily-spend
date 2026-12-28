@@ -224,6 +224,83 @@ function summarize(transactions, { start, end, accountLabels = {}, categoryAreas
   };
 }
 
+// Shelter costs: monthly amounts the user types in, prorated to a period.
+const SHELTER_AREAS = [
+  { id: 'housing', label: 'Housing' },
+  { id: 'gas', label: 'Gas + electric' },
+  { id: 'unreconciled', label: 'Not reconciled' },
+];
+const SHELTER_MAX_CENTS = 100000000; // $1,000,000 a month keeps the proration math exact
+
+// Monthly amount text -> { cents } or { error }. Commas are allowed as
+// thousands separators only, so "1,20" is rejected rather than read as 120.
+function parseShelterAmount(text) {
+  let s = String(text).trim();
+  if (s === '') return { error: 'enter a monthly amount, like 1200.00' };
+  if (/^-/.test(s)) return { error: 'cannot be negative' };
+  if (s.includes(',')) {
+    if (!/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(s)) return { error: 'has a misplaced comma; use commas only between thousands, like 1,200.00' };
+    s = s.replaceAll(',', '');
+  }
+  if (/^\d+\.\d{3,}$/.test(s)) return { error: 'has more than 2 decimal places' };
+  const cents = parseCents(s);
+  if (cents === null) return { error: 'is not a number like 1200.00' };
+  if (cents > SHELTER_MAX_CENTS) return { error: `is over ${formatMoney(SHELTER_MAX_CENTS)} a month` };
+  return { cents };
+}
+
+// Monthly cents -> cents for start..end. Each calendar month adds
+// cents x (period days in that month) / (days in that month). Whole months add
+// exactly `cents`; the (at most two) partial months are summed as an exact
+// fraction and rounded once, half up, to a whole cent.
+function prorateMonthly(cents, start, end) {
+  let whole = 0;
+  let num = 0;
+  let den = 1;
+  for (let day = start; day <= end; ) {
+    const date = new Date(day * 86400000);
+    const [y, m] = [date.getUTCFullYear(), date.getUTCMonth()];
+    const next = Date.UTC(y, m + 1, 1) / 86400000;
+    const monthDays = next - Date.UTC(y, m, 1) / 86400000;
+    const used = Math.min(end, next - 1) - day + 1;
+    if (used === monthDays) whole += cents;
+    else {
+      num = num * monthDays + cents * used * den;
+      den *= monthDays;
+    }
+    day = next;
+  }
+  return whole + Math.floor((2 * num + den) / (2 * den));
+}
+
+// Valid entries ({ label, cents, area }) -> period totals by entry and area.
+// Each entry is rounded once; area and overall totals are sums of those.
+function summarizeShelter(entries, start, end) {
+  const rows = entries.map((e) => ({ ...e, monthlyCents: e.cents, cents: prorateMonthly(e.cents, start, end) }));
+  const areas = SHELTER_AREAS.map((a) => {
+    const mine = rows.filter((r) => r.area === a.id);
+    return {
+      ...a,
+      count: mine.length,
+      monthlyCents: mine.reduce((s, r) => s + r.monthlyCents, 0),
+      cents: mine.reduce((s, r) => s + r.cents, 0),
+    };
+  });
+  return { days: daysInclusive(start, end), cents: rows.reduce((s, r) => s + r.cents, 0), entries: rows, areas };
+}
+
+// Shelter summary + summarize() result -> entered vs transactions for the
+// areas that exist on both sides. difference = transactions - entered.
+function reconcileShelter(shelter, report) {
+  return shelter.areas
+    .filter((a) => a.id !== 'unreconciled')
+    .map((a) => {
+      const transactionCents = report.areas.find((r) => r.id === a.id).cents;
+      const status = a.count && transactionCents ? 'both' : a.count ? 'no-transactions' : transactionCents ? 'no-entries' : 'neither';
+      return { id: a.id, label: a.label, enteredCents: a.cents, transactionCents, differenceCents: transactionCents - a.cents, status };
+    });
+}
+
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 });
 
@@ -245,5 +322,6 @@ if (typeof module !== 'undefined') {
     REQUIRED_COLUMNS, ROW_LIMIT, AREAS, SPEND_AREAS, DEFAULT_CATEGORY_AREAS,
     parseCsv, parseDate, formatDate, daysInclusive, parseCents, readTransactions,
     split, summarize, formatMoney, formatPercent, formatSplit,
+    SHELTER_AREAS, SHELTER_MAX_CENTS, parseShelterAmount, prorateMonthly, summarizeShelter, reconcileShelter,
   };
 }

@@ -166,3 +166,88 @@ test('areas that do not add up to Overall are flagged', () => {
   });
   assert.equal(s.balanced, false);
 });
+
+test('prorateMonthly: part of one month', () => {
+  // $2,000 over 2026-01-01..10: 200000 x 10/31 = 64516.13 -> 64516 cents; / 10 days = $64.52/day
+  const cents = L.prorateMonthly(200000, d('2026-01-01'), d('2026-01-10'));
+  assert.equal(cents, 64516);
+  assert.equal(L.formatMoney(cents / 10), '$64.52');
+});
+
+test('prorateMonthly: each month is prorated by its own length', () => {
+  // 2026-01-25..02-03: Jan 7/31 + Feb 3/28 = (1400000 x 28 + 600000 x 31) / 868 = 57800000 / 868 = 66589.86 -> 66590
+  assert.equal(L.prorateMonthly(200000, d('2026-01-25'), d('2026-02-03')), 66590);
+  // 2026-01-15..03-10: Jan 17/31 + all of Feb + Mar 10/31 = 200000 + 200000 x 27/31 = 374193.55 -> 374194
+  assert.equal(L.prorateMonthly(200000, d('2026-01-15'), d('2026-03-10')), 374194);
+});
+
+test('prorateMonthly: a whole month is exactly the monthly amount, leap February included', () => {
+  assert.equal(L.prorateMonthly(200000, d('2028-02-01'), d('2028-02-29')), 200000);
+  assert.equal(L.prorateMonthly(200000, d('2026-02-01'), d('2026-02-28')), 200000);
+  // half a cent rounds up: 1 cent x 15/30 = 0.5 -> 1
+  assert.equal(L.prorateMonthly(1, d('2026-04-01'), d('2026-04-15')), 1);
+});
+
+test('parseShelterAmount rejects negatives, non-numbers and extra decimals with a reason', () => {
+  assert.deepEqual(L.parseShelterAmount(' 1200 '), { cents: 120000 });
+  assert.deepEqual(L.parseShelterAmount('0.5'), { cents: 50 });
+  assert.match(L.parseShelterAmount('-5').error, /negative/);
+  assert.match(L.parseShelterAmount('abc').error, /not a number/);
+  assert.match(L.parseShelterAmount('1.234').error, /2 decimal places/);
+  assert.match(L.parseShelterAmount('').error, /enter a monthly amount/);
+  assert.deepEqual(L.parseShelterAmount('1,200'), { cents: 120000 });
+  assert.deepEqual(L.parseShelterAmount('123,456.7'), { cents: 12345670 });
+  assert.match(L.parseShelterAmount('1,20').error, /misplaced comma/); // not 120, could be a decimal comma
+  assert.match(L.parseShelterAmount('1200,00').error, /misplaced comma/);
+  assert.match(L.parseShelterAmount(',200').error, /misplaced comma/);
+  assert.match(L.parseShelterAmount('1,200.505').error, /2 decimal places/);
+  assert.match(L.parseShelterAmount('1000000.01').error, /over \$1,000,000\.00/);
+});
+
+const SHELTER = [
+  { label: 'Apartment A rent', cents: 200000, area: 'housing' },
+  { label: 'Apartment B rent', cents: 120000, area: 'housing' },
+  { label: 'Electric', cents: 12000, area: 'gas' },
+  { label: 'Trash fee', cents: 3000, area: 'unreconciled' },
+];
+
+test('summarizeShelter: two rents add up in Housing; Not reconciled counts in the total', () => {
+  const s = L.summarizeShelter(SHELTER, d('2026-01-01'), d('2026-01-10'));
+  const area = (id) => s.areas.find((a) => a.id === id);
+  assert.equal(s.days, 10);
+  // 200000 x 10/31 = 64516.13 -> 64516; 120000 x 10/31 = 38709.68 -> 38710
+  assert.deepEqual(s.entries.map((e) => e.cents), [64516, 38710, 3871, 968]);
+  assert.equal(area('housing').monthlyCents, 320000);
+  assert.equal(area('housing').cents, 103226);
+  assert.equal(area('housing').count, 2);
+  // 12000 x 10/31 = 3870.97 -> 3871; 3000 x 10/31 = 967.74 -> 968
+  assert.equal(area('gas').cents, 3871);
+  assert.equal(area('unreconciled').cents, 968);
+  // 103226 + 3871 + 968
+  assert.equal(s.cents, 108065);
+});
+
+test('reconcileShelter against the fixture: Housing 1500.00 and Gas + electric 120.00 over 10 days', () => {
+  const { transactions } = loadFixture();
+  const report = L.summarize(transactions, { start: d('2026-01-01'), end: d('2026-01-10'), accountLabels: FIXTURE_LABELS });
+  const r = L.reconcileShelter(L.summarizeShelter(SHELTER, d('2026-01-01'), d('2026-01-10')), report);
+  // Not reconciled is left out of the comparison
+  assert.deepEqual(r.map((a) => a.id), ['housing', 'gas']);
+  // Housing: 150000 - 103226 = 46774 -> transactions are $46.77/day higher than entered
+  assert.deepEqual(r[0], { id: 'housing', label: 'Housing', enteredCents: 103226, transactionCents: 150000, differenceCents: 46774, status: 'both' });
+  assert.equal(L.formatMoney(r[0].differenceCents / 10), '$46.77');
+  // Gas + electric: 12000 - 3871 = 8129 -> $8.13/day higher
+  assert.deepEqual(r[1], { id: 'gas', label: 'Gas + electric', enteredCents: 3871, transactionCents: 12000, differenceCents: 8129, status: 'both' });
+});
+
+test('reconcileShelter says when one side is empty', () => {
+  const { transactions } = loadFixture();
+  const report = L.summarize(transactions, { start: d('2026-01-01'), end: d('2026-01-10'), accountLabels: FIXTURE_LABELS });
+  const onlyGas = L.reconcileShelter(L.summarizeShelter([SHELTER[2]], d('2026-01-01'), d('2026-01-10')), report);
+  assert.equal(onlyGas[0].status, 'no-entries'); // fixture has rent, no Housing entry
+  const empty = L.summarize([], { start: d('2026-01-01'), end: d('2026-01-10') });
+  const noTx = L.reconcileShelter(L.summarizeShelter(SHELTER, d('2026-01-01'), d('2026-01-10')), empty);
+  assert.deepEqual(noTx.map((a) => a.status), ['no-transactions', 'no-transactions']);
+  const neither = L.reconcileShelter(L.summarizeShelter([], d('2026-01-01'), d('2026-01-10')), empty);
+  assert.deepEqual(neither.map((a) => a.status), ['neither', 'neither']);
+});
