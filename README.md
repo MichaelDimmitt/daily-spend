@@ -42,6 +42,15 @@ To try it with fake data, pick `fixture.csv`.
 Categories not in the mapping, including Uncategorized and Travel & Vacation, are
 flagged under **Needs attention** so you can choose their area in the page.
 
+### Tip: sort transactions with Monarch rules
+
+The page groups by Monarch category, so the cleanest fix for a miscategorized
+merchant is a rule in Monarch (Settings → Rules) before you export. For example,
+"merchant name contains starbuck → Coffee Shops" sends those transactions to the
+Coffee shops area.
+
+![Monarch rules recategorizing merchants to Coffee Shops, Groceries, Fitness and Gas & Electric](docs/monarch-rules.png)
+
 ## Input
 
 Columns are matched by name. `Date`, `Category`, `Account` and `Amount` are
