@@ -181,7 +181,8 @@ browser script and as a Node module. `app.js` wires up the page.
 
 Each push to `main` runs `.github/workflows/pages.yml`, which runs the tests and,
 if they pass, publishes the page to GitHub Pages. Pull requests run the same tests
-and build without publishing. Only `index.html`, `style.css`,
+and build without publishing. Changes that touch only docs, such as `README.md` or
+`AGENTS.md`, don't run the workflow, since they change nothing that's published. Only `index.html`, `style.css`,
 `logic.js`, `app.js` and `fixture.csv` are published. `scripts/build-site.sh` copies
 exactly those into a folder and fails if the folder then holds anything else, so
 local CSVs, tests, docs and `.git` can't be published. To see what would be

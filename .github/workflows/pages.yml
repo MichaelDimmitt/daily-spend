@@ -1,9 +1,20 @@
 name: Deploy to GitHub Pages
 
+# Run only when something that is tested, built or published changes.
 on:
   push:
     branches: [main]
+    paths: &site
+      - index.html
+      - style.css
+      - logic.js
+      - app.js
+      - fixture.csv
+      - '*.test.js'
+      - scripts/build-site.sh
+      - .github/workflows/pages.yml
   pull_request:
+    paths: *site
   workflow_dispatch:
 
 permissions: {}
