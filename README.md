@@ -16,8 +16,10 @@ built with ai
 4. Check **Needs attention**, and assign any unknown categories an area under **Categories**.
 5. Change the start and end dates if you want a different period.
 
-Only your account labels and category changes are saved, in `localStorage`. If
-storage is blocked, the page still works and simply forgets them when you close it.
+Only your account labels, category changes and shelter cost entries are saved, in
+`localStorage`. If storage is blocked, the page still works and simply forgets them
+when you close it. **Clear saved shelter costs** removes the entries (with an Undo
+until you add a new one).
 
 To try it with fake data, pick `fixture.csv`.
 
@@ -43,6 +45,27 @@ To try it with fake data, pick `fixture.csv`.
 
 Categories not in the mapping, including Uncategorized and Travel & Vacation, are
 flagged under **Needs attention** so you can choose their area in the page.
+
+## Shelter costs
+
+Transactions are a poor record of rent: payments land on odd dates, get split, or go
+through Venmo or Zelle. Under **Shelter costs**, type in what you actually pay each
+month (rent, a second rent, electricity, trash, amenities, …) and choose what each
+entry is compared with: Housing, Gas + electric, or Not reconciled.
+
+- It works without a CSV, using its own dates (default: the current month). Once a
+  CSV is loaded, it uses the report's period, and the dates follow the Period section.
+- Each calendar month in the period adds `monthly amount × (period days in that month)
+  ÷ (days in that month)`. For example, $2,000 over 2026-01-01 to 2026-01-10 is
+  2000 × 10/31 = $645.16, or $64.52/day. A whole month is exactly the monthly amount.
+- Each entry's period total is rounded once to the nearest cent (half a cent rounds
+  up); area and overall totals are sums of those.
+- With a CSV loaded, **Entered vs transactions** shows, for Housing and Gas + electric,
+  the per-day difference and the difference over the period. Not reconciled entries
+  count in the shelter total only; on the transaction side, trash, water, internet and
+  similar costs are in Everything else.
+- Amounts are numbers like `1200`, `1,200` or `1,200.00`, from 0 up to $1,000,000 a
+  month. Commas only go between thousands, so `1,20` is rejected rather than read as 120. Entries with a bad amount stay in the list with a message and aren't counted.
 
 ## Input
 

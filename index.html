@@ -75,6 +75,46 @@
       </table>
     </section>
   </div>
+
+  <section aria-labelledby="h-shelter">
+    <h2 id="h-shelter">Shelter costs</h2>
+    <p>Type in what you actually pay each month for rent and other shelter costs. Each month is prorated by its own length. No CSV needed.</p>
+    <p class="dates">
+      <label>Start <input type="date" id="shelter-start" required></label>
+      <label>End <input type="date" id="shelter-end" required></label>
+    </p>
+    <p id="shelter-period"></p>
+    <p id="shelter-warning" class="warning" role="status"></p>
+    <table>
+      <thead><tr><th scope="col">Label</th><th scope="col">Monthly amount ($)</th><th scope="col">Compare with</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+      <tbody id="shelter-entries"></tbody>
+    </table>
+    <p>
+      <button type="button" id="shelter-add">Add entry</button>
+      <button type="button" id="shelter-clear">Clear saved shelter costs</button>
+      <span id="shelter-undo-wrap" role="status"></span>
+    </p>
+
+    <h3>Shelter cost per day</h3>
+    <p id="shelter-total" class="big"></p>
+    <table>
+      <thead><tr><th scope="col">Entry</th><th scope="col">Per day</th><th scope="col">Period total</th><th scope="col">Share of shelter</th></tr></thead>
+      <tbody id="shelter-by-entry"></tbody>
+    </table>
+    <table class="spaced">
+      <thead><tr><th scope="col">Area</th><th scope="col">Per month</th><th scope="col">Per day</th><th scope="col">Period total</th><th scope="col">Share of shelter</th></tr></thead>
+      <tbody id="shelter-by-area"></tbody>
+    </table>
+
+    <div id="shelter-reconcile" hidden>
+      <h3>Entered vs transactions</h3>
+      <table>
+        <thead><tr><th scope="col">Area</th><th scope="col">Entered per day</th><th scope="col">Transactions per day</th><th scope="col">Difference</th></tr></thead>
+        <tbody id="shelter-compare"></tbody>
+      </table>
+      <p class="tag">Not reconciled entries count in the shelter total but are not compared. On the transaction side, trash, water, internet and similar costs sit in Everything else.</p>
+    </div>
+  </section>
 </main>
 <script src="logic.js"></script>
 <script src="app.js"></script>
