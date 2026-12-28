@@ -176,25 +176,8 @@ writes them to a file on your computer.
 
 ## Alternatives
 
-Both do more than this page, and need more setup.
-
-| Project | What it is | How it differs from daily-spend |
-|---|---|---|
-| [moneyflow](https://github.com/wesm/moneyflow) | Shows where your money goes and edits merchants and categories in bulk, in a browser, a terminal or through an AI assistant. | You install it. It connects to Monarch, YNAB and other sources, can write edits back to Monarch, and keeps your data in a local SQLite database. |
-| [Bankr](https://github.com/jxmauricio/Bankr) (its README calls it Centsio) | An AI-first personal finance app with net worth, a goal and a chat agent. | You run its backend and a Postgres database yourself. It links bank accounts through Plaid instead of reading a CSV, and uses an LLM. |
-
-Both also group their categories the way Monarch does.
-
-To investigate:
-
-- [Actual Budget](https://github.com/actualbudget/actual)
-- [FisaMatrix](https://github.com/Raais/fm)
-- [Ledgerly](https://github.com/lamalytics/ledgerly)
-- [Transact](https://github.com/dwipam/transact)
-- [Firefly III](https://github.com/firefly-iii/firefly-iii)
-- [Sure](https://github.com/we-promise/sure)
-- [hledger](https://github.com/hledgerorg/hledger)
-- [Fava](https://github.com/beancount/fava)
+See [Alternatives to investigate](https://github.com/MichaelDimmitt/daily-spend/discussions/13)
+for similar projects and how they compare.
 
 ## Develop
 
