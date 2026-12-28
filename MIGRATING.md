@@ -1,19 +1,26 @@
 # Importing an export from a different version
 
-Every export records a `format_version` and the `commit` (SHA) of the code that
-made it. If the format matches this page, the file imports normally, even when the
-commits differ. If the format doesn't match, the page refuses the file and shows
-both SHAs and the commands below, filled in. You then have two options.
+Every export records a `format` ID, such as `2026-12-27-i8fn`, which is the
+`EXPORT_FORMAT` line in `logic.js` of the code that made it. A file with the same ID
+as the page imports normally. Otherwise the page refuses the file and shows the
+commands below with the file's ID filled in. Run them in the page's folder (a git
+clone). You then have two options.
 
-In the commands, `<file sha>` is the file's `meta,commit` row and `<page sha>` is
-the commit this page shows at the bottom of **Move to another computer** (or
-`git rev-parse HEAD`).
+## Find the code for the file's format
+
+```sh
+git fetch --all
+git log --all --reverse --format='%h %ad %s' --date=short -S "EXPORT_FORMAT = '<file format>'" -- logic.js
+```
+
+This lists the commit that added that ID and, if there is one, the commit that
+replaced it. The format was in use from the first one up to, but not including, the
+second. The commands below use the first one.
 
 ## Option A: import with the code that made the file
 
 ```sh
-git fetch
-git checkout <file sha>
+git checkout $(git log --all --reverse --format=%H -S "EXPORT_FORMAT = '<file format>'" -- logic.js | head -n 1)
 # open index.html, import the file, check it looks right, then come back:
 git switch -
 ```
@@ -24,31 +31,31 @@ the old version after checking it, then import that file into the newer one.
 Transactions are kept in memory only, so after switching back, load your
 transactions CSV again (or import an export made by the current code).
 
-If the file is newer than your code, Option A is just updating: `git pull`, or
-`git fetch` and `git checkout <file sha>`.
+If the file is newer than your code, Option A is just updating: `git pull`, or the
+`git checkout` above.
 
 ## Option B: convert the file to the current format
 
-1. See how the format changed between the two commits:
+1. See how the format changed between the file's code and yours:
 
    ```sh
-   git diff <file sha>..<page sha> -- logic.js app.js
+   git diff $(git log --all --reverse --format=%H -S "EXPORT_FORMAT = '<file format>'" -- logic.js | head -n 1) HEAD -- logic.js app.js
    ```
 
-   The parts that matter are `EXPORT_FORMAT_VERSION`, `EXPORT_COLUMNS`,
-   `EXPORT_RECORDS`, `serializeExport` and `parseExport` in `logic.js`, plus the
-   settings rules above them (`accountLabelError`, `shelterEntryError`, …). The
-   README's "File format" section describes the current format.
+   The parts that matter are `EXPORT_FORMAT`, `EXPORT_COLUMNS`, `EXPORT_RECORDS`,
+   `serializeExport` and `parseExport` in `logic.js`, plus the settings rules above
+   them (`accountLabelError`, `shelterEntryError`, …). The README's "File format"
+   section describes the current format.
 
 2. Convert the file yourself, or give an AI assistant this prompt:
 
    > Here is the header and a few rows of a daily-spend export file, the `git diff`
-   > of the export format between the commit that made the file and the current
-   > commit, and the current format spec from the README. Write a small script (or
-   > list the exact edits) that converts the whole file to the current
-   > format_version, including changing the `meta,format_version` row. Keep every
-   > value exactly as it is unless the diff says its meaning changed, and keep the
-   > leading `'` rule for text fields.
+   > of the export format between the code that made the file and the current code,
+   > and the current format spec from the README. Write a small script (or list the
+   > exact edits) that converts the whole file to the current format, including
+   > changing the `meta,format` row to the current ID. Keep every value exactly as
+   > it is unless the diff says its meaning changed, and keep the leading `'` rule
+   > for text fields.
    >
    > File sample: (paste the header and 5–10 rows)
    >
@@ -64,24 +71,20 @@ If the file is newer than your code, Option A is just updating: `git pull`, or
    checks every row and lists any problem by row number, so a bad conversion is
    refused rather than half-imported.
 
-## If a commit is `unknown`
-
-The code that made the file had no `build-info.js` (for example a ZIP download, or a
-clone without the README's setup step). Find a commit with the file's format version:
-
-```sh
-git log --format='%H %ad %s' --date=short -S 'EXPORT_FORMAT_VERSION = 1;' -- logic.js
-```
-
-This lists the commits that added or removed that line. The format was in use from
-the one that added it up to, but not including, the one that removed it. Use the
-adding commit (or any commit in between) as `<file sha>`. Replace `1` with the
-file's `format_version`.
+The `$(…)` commands work in bash and zsh. In another shell, run the `git log`
+command first and paste the first SHA it lists in place of the `$(…)` part.
 
 ## Changing the format (for developers)
 
-When a change alters the columns, record types or the meaning of a value, bump
-`EXPORT_FORMAT_VERSION` in `logic.js`, update the README's "File format" section,
-and add tests. Keep the `record_type`, `key` and `value` columns and the `app` and
-`format_version` meta rows in every version, so older pages can still recognize a
-newer file and show these steps.
+When a change alters the columns, record types or the meaning of a value, give
+`EXPORT_FORMAT` in `logic.js` a new ID (today's date plus 4 random lowercase letters
+or digits), update the README's "File format" section and its example, and add
+tests. Make the new ID with:
+
+```sh
+node -e "console.log(new Date().toISOString().slice(0, 10) + '-' + crypto.randomUUID().slice(0, 4))"
+```
+
+Keep the `record_type`, `key` and `value` columns and the `app` and `format` meta
+rows in every format, so older pages can still recognize a newer file and show
+these steps.

@@ -287,8 +287,6 @@ test('incomeLeftover: gross minus the optional deductions', () => {
 });
 
 // Export / import. All settings below are made up.
-const SHA_A = 'a'.repeat(40);
-const SHA_B = 'b'.repeat(40);
 
 function fakeSettings() {
   const s = L.emptySettings();
@@ -310,7 +308,7 @@ function fakeSettings() {
   return s;
 }
 
-function roundTrip(settings, data, meta = { commit: SHA_A, exportedAt: '2026-12-27T12:00:00.000Z' }) {
+function roundTrip(settings, data, meta = { exportedAt: '2026-12-27T12:00:00.000Z' }) {
   return L.parseExport(L.parseCsv(L.serializeExport(settings, data, meta)));
 }
 
@@ -320,7 +318,7 @@ test('export round-trips settings and fixture transactions exactly', () => {
   const r = roundTrip(settings, fixture);
   assert.equal(r.fatal, null);
   assert.deepEqual(r.errors, []);
-  assert.deepEqual(r.meta, { formatVersion: L.EXPORT_FORMAT_VERSION, commit: SHA_A, exportedAt: '2026-12-27T12:00:00.000Z' });
+  assert.deepEqual(r.meta, { format: L.EXPORT_FORMAT, exportedAt: '2026-12-27T12:00:00.000Z' });
   assert.deepEqual(r.settings, settings);
   assert.equal(Object.getPrototypeOf(r.settings.accountLabels), null);
   assert.equal(r.settings.accountLabels.__proto__, 'exclude');
@@ -330,20 +328,19 @@ test('export round-trips settings and fixture transactions exactly', () => {
 });
 
 test('export without transactions says so and imports none', () => {
-  const csv = L.serializeExport(L.emptySettings(), null, { commit: 'unknown', exportedAt: 'x' });
+  const csv = L.serializeExport(L.emptySettings(), null, { exportedAt: 'x' });
   assert.match(csv, /\r\nmeta,transactions_included,no,/);
   assert.match(csv, /\r\nmeta,transaction_count,0,/);
   const r = L.parseExport(L.parseCsv(csv));
   assert.deepEqual(r.errors, []);
   assert.equal(r.transactions, null);
-  assert.equal(r.meta.commit, 'unknown');
 });
 
 test('export text: CSV quoting, CRLF and the formula guard', () => {
   const s = L.emptySettings();
   s.shelter.push({ label: '-rent, "a"', amount: '-1500.00', area: 'housing' });
   const data = { transactions: [{ row: 2, day: d('2026-01-01'), cents: -150000, category: '@cat', account: '+acct' }], malformed: [] };
-  const csv = L.serializeExport(s, data, { commit: SHA_A, exportedAt: 'x' });
+  const csv = L.serializeExport(s, data, { exportedAt: 'x' });
   assert.ok(csv.endsWith('\r\n'));
   assert.ok(!/[^\r]\n/.test(csv.replace(/"[^"]*"/g, ''))); // every line ending outside quotes is CRLF
   // label and shelter amount are text, so each gets a leading '; the transaction amount and date never do
@@ -368,38 +365,37 @@ test('protectText and unprotectText are exact inverses', () => {
   assert.equal(L.parseCents(L.formatCents(-1)), -1);
 });
 
-test('commitOf: a full SHA, or unknown when build-info.js is missing or odd', () => {
-  assert.equal(L.commitOf({ commit: SHA_A }), SHA_A);
-  assert.equal(L.commitOf(undefined), 'unknown'); // no build-info.js
-  assert.equal(L.commitOf({ commit: 'abc123' }), 'unknown'); // short SHAs are not trusted
-  assert.equal(L.commitOf({ commit: `${SHA_A}; rm -rf ~` }), 'unknown'); // never put into commands
-  const csv = L.serializeExport(L.emptySettings(), null, { commit: L.commitOf(undefined), exportedAt: 'x' });
-  assert.match(csv, /\r\nmeta,format_version,1,/);
-  assert.match(csv, /\r\nmeta,commit,unknown,/);
+test('the format ID is written, and checked strictly because it goes into commands', () => {
+  assert.match(L.EXPORT_FORMAT, L.FORMAT_ID);
+  const csv = L.serializeExport(L.emptySettings(), null, { exportedAt: 'x' });
+  assert.ok(csv.includes(`\r\nmeta,format,${L.EXPORT_FORMAT},`));
+  for (const bad of ['', '1', '2026-12-27', '2026-12-27-ABCD', "2026-12-27-a1b2'; rm -rf ~", '2026-12-27-a1b2c']) {
+    const r = L.parseExport(L.parseCsv(csv.replace(`meta,format,${L.EXPORT_FORMAT},`, `meta,format,"${bad}",`)));
+    assert.match(r.fatal, /format meta row is missing or not an ID/, bad);
+  }
 });
 
-test('compareVersions: format decides, commits are only reported', () => {
-  const page = { formatVersion: 2, commit: SHA_B };
-  assert.deepEqual(L.compareVersions({ formatVersion: 2, commit: SHA_B }, page), { format: 'same', commit: 'same', canImport: true });
-  assert.deepEqual(L.compareVersions({ formatVersion: 2, commit: SHA_A }, page), { format: 'same', commit: 'different', canImport: true });
-  assert.deepEqual(L.compareVersions({ formatVersion: 1, commit: SHA_A }, page), { format: 'older', commit: 'different', canImport: false });
-  assert.deepEqual(L.compareVersions({ formatVersion: 3, commit: SHA_A }, page), { format: 'newer', commit: 'different', canImport: false });
-  assert.deepEqual(L.compareVersions({ formatVersion: 2, commit: 'unknown' }, page), { format: 'same', commit: 'unknown', canImport: true });
-  assert.equal(L.compareVersions({ formatVersion: 2, commit: SHA_A }, { formatVersion: 2, commit: 'unknown' }).commit, 'unknown');
+test('compareFormats: only the same ID imports; the date says older or newer', () => {
+  const page = '2026-12-27-a1b2';
+  assert.deepEqual(L.compareFormats('2026-12-27-a1b2', page), { format: 'same', canImport: true });
+  assert.deepEqual(L.compareFormats('2026-06-01-zzzz', page), { format: 'older', canImport: false });
+  assert.deepEqual(L.compareFormats('2027-01-02-0000', page), { format: 'newer', canImport: false });
+  // same day, another branch's format: no way to order them
+  assert.deepEqual(L.compareFormats('2026-12-27-c3d4', page), { format: 'different', canImport: false });
 });
 
-test('a newer format is returned with meta only, and the commands name both SHAs', () => {
-  const csv = L.serializeExport(L.emptySettings(), null, { commit: SHA_A, exportedAt: 'x' })
-    .replace('meta,format_version,1,', 'meta,format_version,2,')
+test('another format is returned with meta only, and the commands look up its code', () => {
+  const csv = L.serializeExport(L.emptySettings(), null, { exportedAt: 'x' })
+    .replace(`meta,format,${L.EXPORT_FORMAT},`, 'meta,format,2027-01-02-c3d4,')
     .replace('record_type,key,value,', 'record_type,key,value,new_column,'); // a future format may add columns
   const r = L.parseExport(L.parseCsv(csv));
   assert.equal(r.fatal, null);
-  assert.deepEqual(r.meta, { formatVersion: 2, commit: SHA_A, exportedAt: 'x' });
+  assert.deepEqual(r.meta, { format: '2027-01-02-c3d4', exportedAt: 'x' });
   assert.equal(r.settings, null);
-  const cmds = L.migrationCommands(SHA_A, SHA_B);
-  assert.ok(cmds.includes(`git checkout ${SHA_A}\n`));
-  assert.ok(cmds.includes(`git diff ${SHA_A}..${SHA_B} -- logic.js app.js`));
-  assert.ok(L.migrationCommands('unknown', SHA_B).includes('git checkout <file commit: unknown, see MIGRATING.md>'));
+  const cmds = L.migrationCommands('2027-01-02-c3d4');
+  const first = `$(git log --all --reverse --format=%H -S "EXPORT_FORMAT = '2027-01-02-c3d4'" -- logic.js | head -n 1)`;
+  assert.ok(cmds.includes(`\ngit checkout ${first}\n`));
+  assert.ok(cmds.includes(`\ngit diff ${first} HEAD -- logic.js app.js`));
 });
 
 test('parseExport rejects files that are not exports', () => {
@@ -409,44 +405,44 @@ test('parseExport rejects files that are not exports', () => {
   const noMeta = [L.EXPORT_COLUMNS, ['account_label', '', 'ch', '', '', '', '', 'A', '', '']];
   assert.match(L.parseExport(noMeta).fatal, /no meta row with app daily-spend/);
   const noVersion = [L.EXPORT_COLUMNS, ['meta', 'app', 'daily-spend', '', '', '', '', '', '', '']];
-  assert.match(L.parseExport(noVersion).fatal, /format_version meta row is missing/);
+  assert.match(L.parseExport(noVersion).fatal, /format meta row is missing/);
 });
 
 test('parseExport reports every bad row by number with a reason', () => {
-  const records = L.parseCsv(L.serializeExport(fakeSettings(), loadFixture(), { commit: SHA_A, exportedAt: 'x' }));
-  // Row n is records[n - 1]. Rows 1-7 are the header and meta; then 3 account labels (8-10),
-  // 3 categories (11-13), 4 shelter entries (14-17), 3 income (18-20), 16 transactions (21-36).
+  const records = L.parseCsv(L.serializeExport(fakeSettings(), loadFixture(), { exportedAt: 'x' }));
+  // Row n is records[n - 1]. Rows 1-6 are the header and meta; then 3 account labels (7-9),
+  // 3 categories (10-12), 4 shelter entries (13-16), 3 income (17-19), 16 transactions (20-35).
   const col = (name) => L.EXPORT_COLUMNS.indexOf(name);
   const edit = (row, name, from, to) => {
     assert.equal(records[row - 1][col(name)], from);
     records[row - 1][col(name)] = to;
   };
-  edit(8, 'value', 'ch', 'savings');
-  edit(11, 'area', 'other', 'nowhere');
-  edit(18, 'record_type', 'income', 'llama');
-  edit(21, 'date', '2026-01-01', '2026-02-30');
-  edit(22, 'amount', '-120.00', '1.234');
-  edit(23, 'amount', '-6.50', '=1+1'); // a formula in a number column is just a bad amount
+  edit(7, 'value', 'ch', 'savings');
+  edit(10, 'area', 'other', 'nowhere');
+  edit(17, 'record_type', 'income', 'llama');
+  edit(20, 'date', '2026-01-01', '2026-02-30');
+  edit(21, 'amount', '-120.00', '1.234');
+  edit(22, 'amount', '-6.50', '=1+1'); // a formula in a number column is just a bad amount
   const r = L.parseExport(records);
   assert.equal(r.fatal, null);
   assert.deepEqual(r.errors, [
-    { row: 8, reason: 'type "savings" is not one of ch, cc, exclude' },
-    { row: 11, reason: 'area "nowhere" is not one of gas, housing, shopping, coffee, auto, other, excluded' },
-    { row: 18, reason: 'record_type "llama" is not one of meta, account_label, category_area, shelter_entry, income, transaction, malformed_row' },
-    { row: 21, reason: 'date "2026-02-30" is not a valid YYYY-MM-DD date' },
-    { row: 22, reason: 'amount "1.234" is not a number like -12.34' },
-    { row: 23, reason: 'amount "=1+1" is not a number like -12.34' },
+    { row: 7, reason: 'type "savings" is not one of ch, cc, exclude' },
+    { row: 10, reason: 'area "nowhere" is not one of gas, housing, shopping, coffee, auto, other, excluded' },
+    { row: 17, reason: 'record_type "llama" is not one of meta, account_label, category_area, shelter_entry, income, transaction, malformed_row' },
+    { row: 20, reason: 'date "2026-02-30" is not a valid YYYY-MM-DD date' },
+    { row: 21, reason: 'amount "1.234" is not a number like -12.34' },
+    { row: 22, reason: 'amount "=1+1" is not a number like -12.34' },
   ]);
 });
 
 test('parseExport: wrong field counts, stray columns, duplicates and counts that do not add up', () => {
-  const head = L.serializeExport(L.emptySettings(), null, { commit: SHA_A, exportedAt: 'x' }).trimEnd();
+  const head = L.serializeExport(L.emptySettings(), null, { exportedAt: 'x' }).trimEnd();
   const csv = [
     head.replace('meta,transaction_count,0,', 'meta,transaction_count,1,'),
     'account_label,,ch,,,,,A,,',
-    'account_label,,cc,,,,,A,,', // row 9
+    'account_label,,cc,,,,,A,,', // row 8
     'income,hours,40,,,,,,,',
-    'income,hours,41,,,,,,,', // row 11
+    'income,hours,41,,,,,,,', // row 10
     'income,overtime,5,,,,,,,',
     'shelter_entry,,1,rent,housing,2026-01-01,,,,', // date is not a shelter column
     'shelter_entry,,1,rent', // too few fields
@@ -454,12 +450,12 @@ test('parseExport: wrong field counts, stray columns, duplicates and counts that
   ].join('\r\n');
   const r = L.parseExport(L.parseCsv(csv));
   assert.deepEqual(r.errors, [
-    { row: 9, reason: 'account "A" appears more than once' },
-    { row: 11, reason: 'income key "hours" appears more than once' },
-    { row: 12, reason: 'income key "overtime" is not one of gross, taxes, benefits, retirement, other, hours' },
-    { row: 13, reason: 'shelter_entry rows leave date blank' },
-    { row: 14, reason: 'has 4 fields, expected 10' },
-    { row: 15, reason: 'label is longer than 100 characters' },
+    { row: 8, reason: 'account "A" appears more than once' },
+    { row: 10, reason: 'income key "hours" appears more than once' },
+    { row: 11, reason: 'income key "overtime" is not one of gross, taxes, benefits, retirement, other, hours' },
+    { row: 12, reason: 'shelter_entry rows leave date blank' },
+    { row: 13, reason: 'has 4 fields, expected 10' },
+    { row: 14, reason: 'label is longer than 100 characters' },
     { row: null, reason: 'transaction_count is 1, but the file has 0 transaction rows' },
   ]);
   assert.deepEqual(r.settings.accountLabels, Object.assign(Object.create(null), { A: 'ch' }));

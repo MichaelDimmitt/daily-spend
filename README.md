@@ -10,9 +10,7 @@ built with ai
 
 ## Use it
 
-1. Download or clone this folder and double-click `index.html`. If you cloned it, run
-   the one-time setup under [Export and import](#export-and-import) so exports record
-   the commit.
+1. Download or clone this folder and double-click `index.html`.
 2. Pick your Monarch transactions CSV. It is read in the tab and kept only in memory.
 3. Under **Accounts**, label each account `ch`, `cc` or `exclude`.
 4. Check **Needs attention**, and assign any unknown categories an area under **Categories**.
@@ -97,42 +95,26 @@ what you had, until you change anything else. A file with any bad row is not
 imported; each problem is listed by row number with the reason. A file with no
 transactions keeps the transactions already loaded.
 
-### Commit SHA setup (once per clone)
+### Format ID
 
-A file can't contain the SHA of its own commit, so git hooks write it into an
-untracked, gitignored `build-info.js` that the page loads. After cloning, run:
+Each file records a `format` ID, such as `2026-12-27-i8fn`: the date the format was
+made plus 4 random letters or digits. It's the `EXPORT_FORMAT` line in `logic.js`
+and changes only when the file format changes, so no setup or build step is needed,
+and a ZIP download works the same as a clone. Only a file with the same ID imports.
 
-```sh
-git config core.hooksPath .githooks
-scripts/write-build-info.sh
-```
+When the IDs differ, the page refuses the file, says whether it's older or newer,
+and shows ready-to-copy git commands that find the code for the file's ID with
+`git log -S`. The random part keeps two branches from picking the same ID. See
+[MIGRATING.md](MIGRATING.md).
 
-From then on, `build-info.js` is rewritten after every checkout, switch, commit,
-merge, pull and rebase. Run `scripts/write-build-info.sh` yourself after commands
-that run no hook, such as `git reset`. Without `build-info.js` (for example a ZIP
-download) the page still works, and exports say `commit,unknown` rather than guess.
-The SHA names the commit only; it doesn't record uncommitted edits.
-
-### Versions
-
-Each file records two versions:
-
-- `format_version`, a number in `logic.js` (`EXPORT_FORMAT_VERSION`) that goes up
-  whenever the file format changes. This alone decides whether a file can be
-  imported: the same format imports normally, even from a different commit (the
-  page shows both SHAs in a note).
-- `commit`, the SHA of the code that made the file. When formats differ, the page
-  refuses the file and shows both SHAs with ready-to-copy `git checkout` and
-  `git diff` commands. See [MIGRATING.md](MIGRATING.md).
-
-### File format (format_version 1)
+### File format (2026-12-27-i8fn)
 
 One header row, then one row per item. `record_type` says what each row is, and each
 type uses only some columns; the rest must be blank.
 
 | record_type | Columns used | Meaning |
 |---|---|---|
-| `meta` | `key`, `value` | `app` (`daily-spend`), `format_version`, `commit` (40-character SHA or `unknown`), `exported_at` (ISO time), `transactions_included` (`yes`/`no`), `transaction_count` |
+| `meta` | `key`, `value` | `app` (`daily-spend`), `format` (the ID above), `exported_at` (ISO time), `transactions_included` (`yes`/`no`), `transaction_count` |
 | `account_label` | `account`, `value` | `ch`, `cc` or `exclude` |
 | `category_area` | `category`, `area` | a category moved from its default area: `gas`, `housing`, `shopping`, `coffee`, `auto`, `other` or `excluded` |
 | `shelter_entry` | `label`, `value`, `area` | label and monthly amount exactly as typed (even if invalid), and `housing`, `gas` or `unreconciled`; in on-page order |
@@ -149,8 +131,7 @@ so `-1500.00` stays a number. An example with made-up data:
 ```csv
 record_type,key,value,label,area,date,category,account,amount,row
 meta,app,daily-spend,,,,,,,
-meta,format_version,1,,,,,,,
-meta,commit,0123456789abcdef0123456789abcdef01234567,,,,,,,
+meta,format,2026-12-27-i8fn,,,,,,,
 meta,exported_at,2026-12-27T18:00:00.000Z,,,,,,,
 meta,transactions_included,yes,,,,,,,
 meta,transaction_count,2,,,,,,,

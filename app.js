@@ -4,7 +4,6 @@
 // Export writes both to a file, only when the user clicks.
 (function () {
   const STORAGE_KEY = 'daily-spend:settings:v1';
-  const PAGE = { formatVersion: EXPORT_FORMAT_VERSION, commit: commitOf(window.BUILD_INFO) };
   const $ = (id) => document.getElementById(id);
 
   let data = null; // { transactions, malformed, dataRows, accounts, categories, first, last }
@@ -395,7 +394,7 @@
     const now = new Date();
     const today = formatDate(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
     const name = `daily-spend-export-${today}.csv`;
-    const csv = serializeExport(settings, data, { commit: PAGE.commit, exportedAt: now.toISOString() });
+    const csv = serializeExport(settings, data, { exportedAt: now.toISOString() });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = el('a');
     a.href = url;
@@ -413,16 +412,10 @@
     pendingImport = null;
     $('import-confirm').hidden = true;
     $('import-error').replaceChildren();
-    $('import-note').textContent = '';
   }
 
   function importError(message, detail) {
     $('import-error').replaceChildren(el('p', message), ...(detail ? [detail] : []));
-  }
-
-  function commitsLine(meta) {
-    const c = (sha) => (sha === 'unknown' ? 'unknown (no build-info.js; see the README)' : sha);
-    return `The file was made at commit ${c(meta.commit)}; this page is at commit ${c(PAGE.commit)}.`;
   }
 
   async function onImportFile() {
@@ -441,18 +434,20 @@
       importError(`Not imported. ${parsed.fatal}`);
       return;
     }
-    const v = compareVersions(parsed.meta, PAGE);
+    const v = compareFormats(parsed.meta.format, EXPORT_FORMAT);
     if (!v.canImport) {
-      const [f, p] = [parsed.meta.formatVersion, PAGE.formatVersion];
-      const what = v.format === 'newer'
-        ? `It uses export format ${f}, which is newer than this page's format ${p}. Update this copy of the code to the file's commit or later (Option A), then import again.`
-        : `It uses export format ${f}, which is older than this page's format ${p}. Import it with the code that made it (Option A), or convert the file to format ${p} (Option B).`;
+      const [f, p] = [parsed.meta.format, EXPORT_FORMAT];
+      const what = {
+        newer: `It uses export format ${f}, which is newer than this page's format ${p}. Update this copy of the code to a commit with format ${f} (Option A), then import again.`,
+        older: `It uses export format ${f}, which is older than this page's format ${p}. Import it with the code that made it (Option A), or convert the file to format ${p} (Option B).`,
+        different: `It uses export format ${f}, and this page uses format ${p}. Import it with the code that made it (Option A), or convert the file to format ${p} (Option B).`,
+      }[v.format];
       const link = el('a', 'MIGRATING.md');
       link.href = 'MIGRATING.md';
       const steps = el('div');
-      steps.append(el('pre', migrationCommands(parsed.meta.commit, PAGE.commit)), el('p', 'The full steps, and a prompt for having an AI convert the file, are in '));
+      steps.append(el('pre', migrationCommands(f)), el('p', 'The full steps, and a prompt for having an AI convert the file, are in '));
       steps.lastChild.append(link, '.');
-      importError(`Not imported. ${what} ${commitsLine(parsed.meta)}`, steps);
+      importError(`Not imported. ${what} Run these in this page's folder to find that code:`, steps);
       return;
     }
     if (parsed.errors.length) {
@@ -475,9 +470,6 @@
         ? `It will also ${data ? 'replace the loaded transactions with' : 'load'} its ${count(t.length, 'transaction', 'transactions')}, ` +
           `${formatDate(Math.min(...days))} to ${formatDate(Math.max(...days))}.`
         : `It has no transactions, so ${data ? 'the ones loaded now are kept' : 'none are loaded'}.`);
-    if (v.commit !== 'same') {
-      $('import-note').textContent = `${commitsLine(parsed.meta)} Both use export format ${PAGE.formatVersion}, so it imports normally.`;
-    }
     $('import-confirm').hidden = false;
     $('import-apply').focus();
   }
@@ -519,7 +511,7 @@
     });
   }
 
-  $('page-version').textContent = `This page makes export format ${PAGE.formatVersion}, commit ${PAGE.commit === 'unknown' ? 'unknown (no build-info.js; see the README)' : PAGE.commit}.`;
+  $('page-version').textContent = `This page makes export format ${EXPORT_FORMAT}.`;
   $('export').addEventListener('click', onExport);
   $('import-file').addEventListener('change', onImportFile);
   $('import-apply').addEventListener('click', applyImport);

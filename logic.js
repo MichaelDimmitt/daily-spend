@@ -400,11 +400,13 @@ function cleanSettings(saved) {
   return clean;
 }
 
-// Export file: one CSV of settings and transactions. Bump EXPORT_FORMAT_VERSION
-// whenever the columns, record types or their meaning change (see MIGRATING.md).
-// Every version must keep the record_type, key and value columns and the meta
-// rows app and format_version, so older pages can still tell what a file is.
-const EXPORT_FORMAT_VERSION = 1;
+// Export file: one CSV of settings and transactions. Give EXPORT_FORMAT a new ID
+// (today's date plus 4 random lowercase letters or digits) whenever the columns,
+// record types or their meaning change; git log -S finds the code for an ID (see
+// MIGRATING.md). Every format must keep the record_type, key and value columns and
+// the meta rows app and format, so older pages can still tell what a file is.
+const EXPORT_FORMAT = '2026-12-27-i8fn';
+const FORMAT_ID = /^\d{4}-\d{2}-\d{2}-[a-z0-9]{4}$/;
 const EXPORT_APP = 'daily-spend';
 const EXPORT_COLUMNS = ['record_type', 'key', 'value', 'label', 'area', 'date', 'category', 'account', 'amount', 'row'];
 const EXPORT_TEXT_COLUMNS = ['key', 'value', 'label', 'area', 'category', 'account']; // the rest are dates and numbers
@@ -417,12 +419,7 @@ const EXPORT_RECORDS = {
   transaction: ['row', 'date', 'category', 'account', 'amount'],
   malformed_row: ['row', 'value'],
 };
-const EXPORT_META_KEYS = ['app', 'format_version', 'commit', 'exported_at', 'transactions_included', 'transaction_count'];
-
-// window.BUILD_INFO (written by scripts/write-build-info.sh) -> a full SHA, or 'unknown'. Never guessed.
-function commitOf(info) {
-  return info && typeof info.commit === 'string' && /^[0-9a-f]{40}$/.test(info.commit) ? info.commit : 'unknown';
-}
+const EXPORT_META_KEYS = ['app', 'format', 'exported_at', 'transactions_included', 'transaction_count'];
 
 function csvField(s) {
   return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
@@ -446,7 +443,7 @@ function formatCents(cents) {
 }
 
 // Settings + loaded data ({ transactions, malformed }, or null) -> CSV text with CRLF line endings.
-function serializeExport(settings, data, { commit, exportedAt }) {
+function serializeExport(settings, data, { exportedAt }) {
   const lines = [EXPORT_COLUMNS];
   const add = (type, fields) =>
     lines.push(EXPORT_COLUMNS.map((c, i) => {
@@ -456,7 +453,7 @@ function serializeExport(settings, data, { commit, exportedAt }) {
     }));
   const transactions = data ? data.transactions : [];
   for (const [key, value] of [
-    ['app', EXPORT_APP], ['format_version', String(EXPORT_FORMAT_VERSION)], ['commit', commit], ['exported_at', exportedAt],
+    ['app', EXPORT_APP], ['format', EXPORT_FORMAT], ['exported_at', exportedAt],
     ['transactions_included', data ? 'yes' : 'no'], ['transaction_count', String(transactions.length)],
   ]) add('meta', { key, value });
   for (const [account, value] of Object.entries(settings.accountLabels)) add('account_label', { account, value });
@@ -471,8 +468,8 @@ function serializeExport(settings, data, { commit, exportedAt }) {
 }
 
 // parseCsv records -> { fatal, meta, settings, transactions, malformed, errors }.
-// fatal: not an export at all. meta: { formatVersion, commit, exportedAt }.
-// A file in another format version is returned with meta only and its rows unchecked.
+// fatal: not an export at all. meta: { format, exportedAt }.
+// A file in another format is returned with meta only and its rows unchecked.
 // transactions (and malformed) are null when the file has none.
 // errors: [{ row, reason }], with row null for a problem with the whole file.
 function parseExport(records) {
@@ -489,9 +486,10 @@ function parseExport(records) {
     if (!Object.hasOwn(found, k)) found[k] = unprotectText(r[valueAt]);
   }
   if (found.app !== EXPORT_APP) return fatal(`it has no meta row with app ${EXPORT_APP}`);
-  if (!/^[1-9]\d*$/.test(found.format_version || '')) return fatal('its format_version meta row is missing or not a whole number');
-  result.meta = { formatVersion: Number(found.format_version), commit: commitOf(found), exportedAt: found.exported_at || '' };
-  if (result.meta.formatVersion !== EXPORT_FORMAT_VERSION) return result;
+  // Checked strictly: the ID is put into git commands for the user to copy.
+  if (!FORMAT_ID.test(found.format || '')) return fatal('its format meta row is missing or not an ID like 2026-12-27-a1b2');
+  result.meta = { format: found.format, exportedAt: found.exported_at || '' };
+  if (result.meta.format !== EXPORT_FORMAT) return result;
 
   const fileError = (reason) => result.errors.push({ row: null, reason });
   if (header.length !== EXPORT_COLUMNS.length || header.some((h, i) => h !== EXPORT_COLUMNS[i])) {
@@ -538,7 +536,6 @@ function parseExport(records) {
       if (!EXPORT_META_KEYS.includes(f.key)) bad(oneOf('meta key', f.key, EXPORT_META_KEYS));
       else if (!dup(meta, f.key, 'meta key')) {
         meta[f.key] = f.value;
-        if (f.key === 'commit' && f.value !== 'unknown' && commitOf({ commit: f.value }) === 'unknown') bad('commit is not a 40-character SHA or unknown');
         if (f.key === 'transactions_included') fail(oneOf('transactions_included', f.value, ['yes', 'no']));
         if (f.key === 'transaction_count' && !/^\d+$/.test(f.value)) bad('transaction_count is not a whole number');
       }
@@ -589,27 +586,30 @@ function parseExport(records) {
   return result;
 }
 
-// File and page { formatVersion, commit } -> what to do. Only format decides
-// whether a file can be imported; commits are shown so the user can check out the right code.
-function compareVersions(file, page) {
-  const format = file.formatVersion === page.formatVersion ? 'same' : file.formatVersion < page.formatVersion ? 'older' : 'newer';
-  const commit = file.commit === 'unknown' || page.commit === 'unknown' ? 'unknown' : file.commit === page.commit ? 'same' : 'different';
-  return { format, commit, canImport: format === 'same' };
+// File and page format IDs -> what to do. Only the same format imports. The
+// date part tells older from newer; the same date with another suffix can't be ordered.
+function compareFormats(file, page) {
+  const [f, p] = [file.slice(0, 10), page.slice(0, 10)];
+  const format = file === page ? 'same' : f < p ? 'older' : f > p ? 'newer' : 'different';
+  return { format, canImport: format === 'same' };
 }
 
-// Commands for a format mismatch, with both SHAs filled in (see MIGRATING.md).
-function migrationCommands(fileCommit, pageCommit) {
-  const sha = (c, name) => (c === 'unknown' ? `<${name}: unknown, see MIGRATING.md>` : c);
-  const [from, to] = [sha(fileCommit, 'file commit'), sha(pageCommit, 'page commit')];
+// Commands for a format mismatch, run where this page's code is checked out (see
+// MIGRATING.md). The ID must already match FORMAT_ID, so it is safe inside the quotes.
+function migrationCommands(fileFormat) {
+  const first = (id) => `$(git log --all --reverse --format=%H -S "EXPORT_FORMAT = '${id}'" -- logic.js | head -n 1)`;
   return [
+    '# List the commits that added and later replaced the file\'s format:',
+    `git fetch --all`,
+    `git log --all --reverse --format='%h %ad %s' --date=short -S "EXPORT_FORMAT = '${fileFormat}'" -- logic.js`,
+    '',
     '# Option A: import with the code that made the file',
-    'git fetch',
-    `git checkout ${from}`,
+    `git checkout ${first(fileFormat)}`,
     '# open index.html, import the file, then come back:',
     'git switch -',
     '',
     '# Option B: see how the export format changed, then convert the file',
-    `git diff ${from}..${to} -- logic.js app.js`,
+    `git diff ${first(fileFormat)} HEAD -- logic.js app.js`,
   ].join('\n');
 }
 
@@ -638,7 +638,7 @@ if (typeof module !== 'undefined') {
     INCOME_MAX_CENTS, INCOME_DEDUCTIONS, parseYearlyPay, parseHoursPerWeek, incomeLeftover, incomeRates,
     ACCOUNT_TYPES, LABEL_MAX, AMOUNT_MAX, HOURS_MAX, INCOME_FIELDS,
     accountLabelError, categoryAreaError, shelterEntryError, incomeError, emptySettings, cleanSettings,
-    EXPORT_FORMAT_VERSION, EXPORT_COLUMNS, commitOf, csvField, protectText, unprotectText, formatCents,
-    serializeExport, parseExport, compareVersions, migrationCommands,
+    EXPORT_FORMAT, FORMAT_ID, EXPORT_COLUMNS, csvField, protectText, unprotectText, formatCents,
+    serializeExport, parseExport, compareFormats, migrationCommands,
   };
 }

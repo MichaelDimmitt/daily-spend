@@ -2,5 +2,3 @@
 *.csv
 !fixture.csv
 .DS_Store
-build-info.js
-build-info.js.tmp
