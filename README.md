@@ -185,6 +185,17 @@ Both do more than this page, and need more setup.
 
 Both also group their categories the way Monarch does.
 
+To investigate:
+
+- [Actual Budget](https://github.com/actualbudget/actual)
+- [FisaMatrix](https://github.com/Raais/fm)
+- [Ledgerly](https://github.com/lamalytics/ledgerly)
+- [Transact](https://github.com/dwipam/transact)
+- [Firefly III](https://github.com/firefly-iii/firefly-iii)
+- [Sure](https://github.com/we-promise/sure)
+- [hledger](https://github.com/hledgerorg/hledger)
+- [Fava](https://github.com/beancount/fava)
+
 ## Develop
 
 ```sh
