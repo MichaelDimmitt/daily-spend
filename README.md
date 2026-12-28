@@ -11,19 +11,22 @@ CSV is read in the browser and never uploaded.
 
 built with ai
 
-![Daily spend dashboard showing per-day spend by area and the top Everything else categories](docs/dashboard.png)
+![Daily spend dashboard: the overall per-day figure beside the Daily spend heading, the By area table, and Needs attention with its count, plus closed Everything else, Accounts and Categories sections showing their figures](docs/dashboard.png)
 
 ## Use it
 
 1. Download or clone this folder and double-click `index.html`, or open the
    [hosted page](https://michaeldimmitt.github.io/daily-spend/).
 2. Pick your Monarch transactions CSV. It is read in the tab and kept only in memory.
-3. Under **Accounts**, label each account `ch`, `cc` or `exclude`.
-4. Check **Needs attention**, and assign any unknown categories an area under **Categories**.
+3. Under **Needs attention**, open **Accounts** and label each account `ch`, `cc` or `exclude`.
+4. Read the **Needs attention** list, and assign any unknown categories an area under **Categories**.
 5. Change the start and end dates if you want a different period.
 
 Click a section's heading to collapse or expand it. A collapsed section opens by
-itself when it has a new warning or error to show.
+itself when it has a new warning or error to show. The report opens to a short
+summary: **Daily spend** holds By area and Everything else, **Needs attention**
+holds Accounts and Categories, and each heading shows its key figure even when
+the section is closed.
 
 Only your account labels, category changes, shelter cost entries and income boxes
 are saved, in `localStorage`. If storage is blocked, the page still works and simply

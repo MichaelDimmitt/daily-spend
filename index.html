@@ -30,62 +30,61 @@
       </details>
     </section>
 
-    <section aria-labelledby="h-overall">
+    <section aria-labelledby="h-daily">
       <details open>
-        <summary><h2 id="h-overall">Overall</h2></summary>
-        <p id="overall" class="big"></p>
-      </details>
-    </section>
+        <summary><h2 id="h-daily">Daily spend</h2> <span id="overall" class="rollup"></span></summary>
 
-    <section aria-labelledby="h-areas">
-      <details open>
-        <summary><h2 id="h-areas">By area</h2></summary>
-        <p id="balance-error" class="error" role="alert"></p>
-        <table>
-          <thead>
-            <tr><th scope="col">Area</th><th scope="col">Per day</th><th scope="col">Split</th><th scope="col">Period total</th><th scope="col">Share of overall</th></tr>
-          </thead>
-          <tbody id="areas"></tbody>
-        </table>
-      </details>
-    </section>
+        <section aria-labelledby="h-areas">
+          <details open>
+            <summary><h3 id="h-areas">By area</h3></summary>
+            <p id="balance-error" class="error" role="alert"></p>
+            <table>
+              <thead>
+                <tr><th scope="col">Area</th><th scope="col">Per day</th><th scope="col">Split</th><th scope="col">Period total</th><th scope="col">Share of overall</th></tr>
+              </thead>
+              <tbody id="areas"></tbody>
+            </table>
+          </details>
+        </section>
 
-    <section aria-labelledby="h-other">
-      <details open>
-        <summary><h2 id="h-other">Everything else: top categories</h2></summary>
-        <table>
-          <thead><tr><th scope="col">Category</th><th scope="col">Period total</th><th scope="col">Share of Everything else</th></tr></thead>
-          <tbody id="other"></tbody>
-        </table>
+        <section aria-labelledby="h-other">
+          <details>
+            <summary><h3 id="h-other">Everything else: top categories</h3> <span id="other-rollup" class="rollup"></span></summary>
+            <table>
+              <thead><tr><th scope="col">Category</th><th scope="col">Period total</th><th scope="col">Share of Everything else</th></tr></thead>
+              <tbody id="other"></tbody>
+            </table>
+          </details>
+        </section>
       </details>
     </section>
 
     <section aria-labelledby="h-attention">
       <details open>
-        <summary><h2 id="h-attention">Needs attention</h2></summary>
+        <summary><h2 id="h-attention">Needs attention</h2> <span id="attention-rollup" class="rollup"></span></summary>
         <ul id="attention"></ul>
-      </details>
-    </section>
 
-    <section aria-labelledby="h-accounts">
-      <details open>
-        <summary><h2 id="h-accounts">Accounts</h2></summary>
-        <p>Label each account. Unlabeled accounts still count, but their share is shown as “unlabeled”.</p>
-        <table>
-          <thead><tr><th scope="col">Account</th><th scope="col">Type</th></tr></thead>
-          <tbody id="accounts"></tbody>
-        </table>
-      </details>
-    </section>
+        <section aria-labelledby="h-accounts">
+          <details>
+            <summary><h3 id="h-accounts">Accounts</h3> <span id="accounts-rollup" class="rollup"></span></summary>
+            <p>Label each account. Unlabeled accounts still count, but their share is shown as “unlabeled”.</p>
+            <table>
+              <thead><tr><th scope="col">Account</th><th scope="col">Type</th></tr></thead>
+              <tbody id="accounts"></tbody>
+            </table>
+          </details>
+        </section>
 
-    <section aria-labelledby="h-categories">
-      <details open>
-        <summary><h2 id="h-categories">Categories</h2></summary>
-        <p>Change the area of any category. “Automatic” categories are not in the mapping: they count as Everything else when their net is spending, and are excluded otherwise.</p>
-        <table>
-          <thead><tr><th scope="col">Category</th><th scope="col">Net in period</th><th scope="col">Area</th></tr></thead>
-          <tbody id="categories"></tbody>
-        </table>
+        <section aria-labelledby="h-categories">
+          <details>
+            <summary><h3 id="h-categories">Categories</h3> <span id="categories-rollup" class="rollup"></span></summary>
+            <p>Change the area of any category. “Automatic” categories are not in the mapping: they count as Everything else when their net is spending, and are excluded otherwise.</p>
+            <table>
+              <thead><tr><th scope="col">Category</th><th scope="col">Net in period</th><th scope="col">Area</th></tr></thead>
+              <tbody id="categories"></tbody>
+            </table>
+          </details>
+        </section>
       </details>
     </section>
   </div>
