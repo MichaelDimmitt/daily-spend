@@ -4,6 +4,8 @@ A local, no-AI page that shows your average daily spend by area from a Monarch
 Money transactions CSV, split by checking (`ch`) and credit card (`cc`).
 It has no server, no build step and makes no network requests.
 
+built with ai
+
 ## Use it
 
 1. Download or clone this folder and double-click `index.html`.
