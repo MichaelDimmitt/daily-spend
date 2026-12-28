@@ -48,6 +48,8 @@ flagged under **Needs attention** so you can choose their area in the page.
 
 ## Shelter costs
 
+![Shelter costs and Income sections filled in with made-up numbers: two rents, electric and a trash fee compared with fixture.csv, and an $80,000 gross pay with taxes, benefits and retirement](docs/shelter-income.png)
+
 Transactions are a poor record of rent: payments land on odd dates, get split, or go
 through Venmo or Zelle. Under **Shelter costs**, type in what you actually pay each
 month (rent, a second rent, electricity, trash, amenities, …) and choose what each
