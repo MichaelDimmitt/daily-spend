@@ -1,41 +1,26 @@
 'use strict';
 // Page wiring. Transactions live only in memory; localStorage holds only
 // account labels, category-area overrides, shelter entries and income boxes, and every access may fail.
+// Export writes both to a file, only when the user clicks.
 (function () {
   const STORAGE_KEY = 'daily-spend:settings:v1';
-  const ACCOUNT_TYPES = ['ch', 'cc', 'exclude'];
-  const AREA_IDS = AREAS.map((a) => a.id);
-  const SHELTER_AREA_IDS = SHELTER_AREAS.map((a) => a.id);
-  const LABEL_MAX = 100;
-  const AMOUNT_MAX = 20;
-  const HOURS_MAX = 6;
-  const INCOME_FIELDS = ['gross', ...INCOME_DEDUCTIONS.map((d) => d.id), 'hours'];
+  const PAGE = { formatVersion: EXPORT_FORMAT_VERSION, commit: commitOf(window.BUILD_INFO) };
   const $ = (id) => document.getElementById(id);
 
   let data = null; // { transactions, malformed, dataRows, accounts, categories, first, last }
   const settings = loadSettings();
 
   function loadSettings() {
-    const clean = { accountLabels: Object.create(null), categoryAreas: Object.create(null), shelter: [], income: Object.create(null) };
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-      for (const [k, v] of Object.entries(saved.accountLabels || {})) if (ACCOUNT_TYPES.includes(v)) clean.accountLabels[k] = v;
-      for (const [k, v] of Object.entries(saved.categoryAreas || {})) if (AREA_IDS.includes(v)) clean.categoryAreas[k] = v;
-      for (const e of Array.isArray(saved.shelter) ? saved.shelter : []) {
-        if (e && typeof e.label === 'string' && e.label.length <= LABEL_MAX && typeof e.amount === 'string' &&
-          e.amount.length <= AMOUNT_MAX && SHELTER_AREA_IDS.includes(e.area)) clean.shelter.push({ label: e.label, amount: e.amount, area: e.area });
-      }
-      for (const k of INCOME_FIELDS) {
-        const v = saved.income && Object.hasOwn(saved.income, k) ? saved.income[k] : undefined;
-        if (typeof v === 'string' && v.length <= (k === 'hours' ? HOURS_MAX : AMOUNT_MAX)) clean.income[k] = v;
-      }
+      return cleanSettings(JSON.parse(localStorage.getItem(STORAGE_KEY)));
     } catch (e) {
       // Storage unavailable or corrupt: start with no labels.
+      return emptySettings();
     }
-    return clean;
   }
 
   function saveSettings() {
+    offerUndo('transfer-undo-wrap', ''); // a later change ends the chance to undo an import
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch (e) {
@@ -92,6 +77,7 @@
   async function onFile() {
     const file = $('file').files[0];
     showError('');
+    offerUndo('transfer-undo-wrap', '');
     data = null;
     $('report').hidden = true;
     render();
@@ -112,6 +98,11 @@
       showError(`No usable transactions found.${rows ? ` Malformed ${rows}.` : ''}`);
       return;
     }
+    showData(read);
+  }
+
+  // readTransactions result (or the same from an import) -> data, shown for its whole date range.
+  function showData(read) {
     const days = read.transactions.map((t) => t.day);
     data = {
       ...read,
@@ -396,6 +387,146 @@
     const [y, m] = [now.getFullYear(), now.getMonth()];
     return [Date.UTC(y, m, 1) / 86400000, Date.UTC(y, m + 1, 0) / 86400000];
   }
+
+  // Export and import: one CSV of settings and any loaded transactions.
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  function onExport() {
+    const now = new Date();
+    const today = formatDate(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    const name = `daily-spend-export-${today}.csv`;
+    const csv = serializeExport(settings, data, { commit: PAGE.commit, exportedAt: now.toISOString() });
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    const a = el('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('export-status').textContent = `Saved ${name} with your settings and ${data ? count(data.transactions.length, 'transaction', 'transactions') : 'no transactions (none loaded)'}.`;
+  }
+
+  let pendingImport = null;
+
+  function resetImport() {
+    pendingImport = null;
+    $('import-confirm').hidden = true;
+    $('import-error').replaceChildren();
+    $('import-note').textContent = '';
+  }
+
+  function importError(message, detail) {
+    $('import-error').replaceChildren(el('p', message), ...(detail ? [detail] : []));
+  }
+
+  function commitsLine(meta) {
+    const c = (sha) => (sha === 'unknown' ? 'unknown (no build-info.js; see the README)' : sha);
+    return `The file was made at commit ${c(meta.commit)}; this page is at commit ${c(PAGE.commit)}.`;
+  }
+
+  async function onImportFile() {
+    const file = $('import-file').files[0];
+    resetImport();
+    if (!file) return;
+    $('import-file').value = ''; // so picking the same file again (after fixing it) reads it again
+    let parsed;
+    try {
+      parsed = parseExport(parseCsv(await file.text()));
+    } catch (e) {
+      importError(`Not imported. Could not read ${file.name}: ${e.message}`);
+      return;
+    }
+    if (parsed.fatal) {
+      importError(`Not imported. ${parsed.fatal}`);
+      return;
+    }
+    const v = compareVersions(parsed.meta, PAGE);
+    if (!v.canImport) {
+      const [f, p] = [parsed.meta.formatVersion, PAGE.formatVersion];
+      const what = v.format === 'newer'
+        ? `It uses export format ${f}, which is newer than this page's format ${p}. Update this copy of the code to the file's commit or later (Option A), then import again.`
+        : `It uses export format ${f}, which is older than this page's format ${p}. Import it with the code that made it (Option A), or convert the file to format ${p} (Option B).`;
+      const link = el('a', 'MIGRATING.md');
+      link.href = 'MIGRATING.md';
+      const steps = el('div');
+      steps.append(el('pre', migrationCommands(parsed.meta.commit, PAGE.commit)), el('p', 'The full steps, and a prompt for having an AI convert the file, are in '));
+      steps.lastChild.append(link, '.');
+      importError(`Not imported. ${what} ${commitsLine(parsed.meta)}`, steps);
+      return;
+    }
+    if (parsed.errors.length) {
+      const shown = parsed.errors.slice(0, 100);
+      const list = el('ul');
+      list.append(...shown.map((e) => el('li', `${e.row === null ? 'File' : `Row ${e.row}`}: ${e.reason}.`)));
+      if (parsed.errors.length > shown.length) list.append(el('li', `…and ${parsed.errors.length - shown.length} more.`));
+      importError(`Not imported. ${file.name} has ${count(parsed.errors.length, 'problem', 'problems')}. Fix ${parsed.errors.length === 1 ? 'it' : 'them'} and pick the file again:`, list);
+      return;
+    }
+    pendingImport = { name: file.name, ...parsed };
+    const s = parsed.settings;
+    const t = parsed.transactions;
+    const days = t ? t.map((x) => x.day) : [];
+    $('import-summary').textContent =
+      `${file.name} will replace your saved settings with its ${count(Object.keys(s.accountLabels).length, 'account label', 'account labels')}, ` +
+      `${count(Object.keys(s.categoryAreas).length, 'category change', 'category changes')}, ` +
+      `${count(s.shelter.length, 'shelter entry', 'shelter entries')} and ${count(Object.keys(s.income).length, 'income box', 'income boxes')}. ` +
+      (t
+        ? `It will also ${data ? 'replace the loaded transactions with' : 'load'} its ${count(t.length, 'transaction', 'transactions')}, ` +
+          `${formatDate(Math.min(...days))} to ${formatDate(Math.max(...days))}.`
+        : `It has no transactions, so ${data ? 'the ones loaded now are kept' : 'none are loaded'}.`);
+    if (v.commit !== 'same') {
+      $('import-note').textContent = `${commitsLine(parsed.meta)} Both use export format ${PAGE.formatVersion}, so it imports normally.`;
+    }
+    $('import-confirm').hidden = false;
+    $('import-apply').focus();
+  }
+
+  function applySettings(s) {
+    Object.assign(settings, s);
+    saveSettings();
+    renderShelterEntries();
+    setIncomeInputs(settings.income);
+    renderIncome();
+  }
+
+  function applyImport() {
+    const p = pendingImport;
+    resetImport();
+    offerUndo('shelter-undo-wrap', '');
+    offerUndo('income-undo-wrap', '');
+    const before = {
+      settings: { ...settings },
+      data,
+      dates: ['start', 'end', 'shelter-start', 'shelter-end'].map((id) => $(id).value),
+    };
+    applySettings(p.settings);
+    if (p.transactions) {
+      $('file').value = '';
+      showError('');
+      const { transactions, malformed } = p;
+      showData({ transactions, malformed, dataRows: transactions.length + malformed.length });
+    } else {
+      render();
+    }
+    offerUndo('transfer-undo-wrap', `Imported ${p.name}.`, () => {
+      applySettings(before.settings);
+      data = before.data;
+      ['start', 'end', 'shelter-start', 'shelter-end'].forEach((id, i) => ($(id).value = before.dates[i]));
+      $('report').hidden = !data;
+      render();
+      $('import-file').focus();
+    });
+  }
+
+  $('page-version').textContent = `This page makes export format ${PAGE.formatVersion}, commit ${PAGE.commit === 'unknown' ? 'unknown (no build-info.js; see the README)' : PAGE.commit}.`;
+  $('export').addEventListener('click', onExport);
+  $('import-file').addEventListener('change', onImportFile);
+  $('import-apply').addEventListener('click', applyImport);
+  $('import-cancel').addEventListener('click', () => {
+    resetImport();
+    $('import-file').focus();
+  });
 
   // Income boxes are saved as typed, so a bad value comes back with its message.
   const INCOME_ITEMS = [{ id: 'gross', label: 'Gross pay' }, ...INCOME_DEDUCTIONS];

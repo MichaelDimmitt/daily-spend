@@ -144,8 +144,34 @@
       </table>
     </div>
   </section>
+
+  <section aria-labelledby="h-transfer">
+    <h2 id="h-transfer">Move to another computer</h2>
+    <p>Export saves your account labels, category changes, shelter costs, income boxes and any loaded transactions to one CSV file. Import that file in this page on another computer to get them back. If the two copies of the page are different versions, see <a href="MIGRATING.md">MIGRATING.md</a>.</p>
+    <p class="warning">The file contains your settings and any loaded transactions, including amounts. Keep it private.</p>
+    <p>
+      <button type="button" id="export">Export</button>
+      <span id="export-status" role="status"></span>
+    </p>
+    <p>
+      <label for="import-file">Import a daily-spend export</label>
+      <input type="file" id="import-file" accept=".csv,text/csv">
+    </p>
+    <div id="import-error" class="error" role="alert"></div>
+    <div id="import-confirm" hidden>
+      <p id="import-summary"></p>
+      <p>
+        <button type="button" id="import-apply">Replace with the file's data</button>
+        <button type="button" id="import-cancel">Cancel</button>
+      </p>
+    </div>
+    <p id="import-note" class="tag" role="status"></p>
+    <p><span id="transfer-undo-wrap" role="status"></span></p>
+    <p id="page-version" class="tag"></p>
+  </section>
 </main>
 <script src="logic.js"></script>
+<script src="build-info.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
