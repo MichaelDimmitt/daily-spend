@@ -27,7 +27,8 @@ body {
 }
 main { max-width: 60rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 summary { cursor: pointer; margin: 2rem 0 0.83em; border-bottom: 1px solid var(--line); font-size: 1.5em; font-weight: bold; }
-summary h2 { display: inline; font-size: inherit; margin: 0; }
+details details summary { margin: 1.5rem 0 0.5em; border-bottom: 0; font-size: 1.17em; }
+summary h2, summary h3 { display: inline; font-size: inherit; margin: 0; }
 .rollup { margin-left: 0.5rem; font-size: 1rem; font-weight: normal; color: var(--muted); }
 .big { font-size: 1.75rem; font-weight: 600; margin: 0.25rem 0; }
 .dates label { margin-right: 1rem; }
