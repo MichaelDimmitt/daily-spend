@@ -36,9 +36,9 @@
     return node;
   }
 
-  // Opens the section holding node, so a closed section never hides a problem.
+  // Opens the section holding node and every section around it, so a closed section never hides a problem.
   function reveal(node) {
-    node.closest('details').open = true;
+    for (let d = node.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
   }
 
   // Sets a message, opening its section only when the message is new: the user can close it again.
@@ -46,6 +46,8 @@
     if (text && text !== node.textContent) reveal(node);
     node.textContent = text;
   }
+
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   function row(cells) {
     const tr = el('tr');
@@ -129,7 +131,10 @@
     render();
   }
 
+  const REPORT_ROLLUPS = ['overall', 'other-rollup', 'attention-rollup', 'accounts-rollup', 'categories-rollup'];
+
   function render() {
+    for (const id of REPORT_ROLLUPS) $(id).textContent = ''; // empty with no data or no valid period
     renderShelter(data ? renderReport() : null);
   }
 
@@ -173,6 +178,8 @@
         ? other.categories.map((c) => row([c.category, num(formatMoney(c.cents)), barCell(c.cents, other.cents)]))
         : [row(['No spending here in this period.', '', ''])])
     );
+    const top = other.categories[0];
+    $('other-rollup').textContent = top ? `${top.category} ${formatMoney(top.cents)}` : '';
 
     renderAttention(s);
     renderAccounts();
@@ -194,12 +201,16 @@
     }
     for (const m of data.malformed) items.push(`Malformed row ${m.row}: ${m.reason}. Not counted.`);
     if (items.length && items.join('') !== $('attention').textContent) reveal($('attention'));
+    $('attention-rollup').textContent = items.length ? count(items.length, 'item', 'items') : 'All clear';
     if (!items.length) items.push('Nothing needs attention.');
     $('attention').replaceChildren(...items.map((t) => el('li', t)));
   }
 
   function renderAccounts() {
     const options = [['', 'Unlabeled'], ['ch', 'ch (checking)'], ['cc', 'cc (credit card)'], ['exclude', 'Exclude']];
+    const unlabeled = data.accounts.filter((a) => !settings.accountLabels[a]).length;
+    const labeled = data.accounts.length - unlabeled;
+    $('accounts-rollup').textContent = `${labeled} labeled${unlabeled ? `, ${unlabeled} unlabeled` : ''}`;
     $('accounts').replaceChildren(
       ...data.accounts.map((name) =>
         row([
@@ -218,13 +229,17 @@
   function renderCategories(s) {
     const net = new Map(s.categories.map((c) => [c.category, c.cents]));
     const areaOptions = AREAS.map((a) => [a.id, a.label]);
+    let automatic = 0;
     $('categories').replaceChildren(
       ...data.categories.map((name) => {
         const known = Object.hasOwn(settings.categoryAreas, name) || Object.hasOwn(DEFAULT_CATEGORY_AREAS, name);
         const value = settings.categoryAreas[name] || (Object.hasOwn(DEFAULT_CATEGORY_AREAS, name) ? DEFAULT_CATEGORY_AREAS[name] : '');
         const options = known && Object.hasOwn(DEFAULT_CATEGORY_AREAS, name) ? areaOptions : [['', 'Automatic (not in mapping)'], ...areaOptions];
         const nameCell = el('td', name);
-        if (!known) nameCell.append(' ', el('span', '(not in mapping)', 'tag'));
+        if (!known) {
+          nameCell.append(' ', el('span', '(not in mapping)', 'tag'));
+          automatic++;
+        }
         return row([
           nameCell,
           num(formatMoney(net.get(name) || 0)),
@@ -237,6 +252,7 @@
         ]);
       })
     );
+    $('categories-rollup').textContent = automatic ? `${automatic} automatic` : '';
   }
 
   function wrap(...nodes) {
@@ -408,8 +424,6 @@
   }
 
   // Export and import: one CSV of settings and any loaded transactions.
-  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
   function onExport() {
     const now = new Date();
     const today = formatDate(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
