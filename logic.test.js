@@ -251,3 +251,37 @@ test('reconcileShelter says when one side is empty', () => {
   const neither = L.reconcileShelter(L.summarizeShelter([], d('2026-01-01'), d('2026-01-10')), empty);
   assert.deepEqual(neither.map((a) => a.status), ['neither', 'neither']);
 });
+
+test('incomeRates: $80,000 a year at 40 hours a week', () => {
+  const r = L.incomeRates(L.parseYearlyPay('80,000').cents, 40);
+  assert.equal(L.formatMoney(r.year), '$80,000.00');
+  // 80000 / 12 = 6666.666...
+  assert.equal(L.formatMoney(r.month), '$6,666.67');
+  // 80000 / 365 = 219.178...
+  assert.equal(L.formatMoney(r.day), '$219.18');
+  // 80000 / (40 x 52 = 2080) = 38.4615...
+  assert.equal(L.formatMoney(r.hour), '$38.46');
+  // 37.5 h: 80000 / 1950 = 41.0256...
+  assert.equal(L.formatMoney(L.incomeRates(8000000, 37.5).hour), '$41.03');
+});
+
+test('parseYearlyPay and parseHoursPerWeek reject bad input with a reason', () => {
+  assert.match(L.parseYearlyPay('').error, /enter a yearly amount/);
+  assert.match(L.parseYearlyPay('-1').error, /negative/);
+  assert.match(L.parseYearlyPay('100,000,000.01').error, /over \$100,000,000\.00 a year/);
+  assert.deepEqual(L.parseHoursPerWeek('37.5'), { hours: 37.5 });
+  assert.match(L.parseHoursPerWeek('0').error, /more than 0/);
+  assert.match(L.parseHoursPerWeek('169').error, /168/);
+  assert.match(L.parseHoursPerWeek('forty').error, /not a number/);
+});
+
+test('incomeLeftover: gross minus the optional deductions', () => {
+  // 80000 - (16000 taxes + 3000 benefits + 4800 retirement) = 56200; other left blank counts as 0
+  const r = L.incomeLeftover(8000000, { taxes: 1600000, benefits: 300000, retirement: 480000 });
+  assert.deepEqual(r, { deductionsCents: 2380000, leftoverCents: 5620000 });
+  const rates = L.incomeRates(r.leftoverCents, 40);
+  assert.equal(L.formatMoney(rates.month), '$4,683.33'); // 56200 / 12 = 4683.333...
+  assert.equal(L.formatMoney(rates.hour), '$27.02'); // 56200 / 2080 = 27.0192...
+  // deductions bigger than gross go negative rather than being hidden
+  assert.equal(L.incomeLeftover(100000, { taxes: 150000 }).leftoverCents, -50000);
+});

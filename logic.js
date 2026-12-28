@@ -232,11 +232,11 @@ const SHELTER_AREAS = [
 ];
 const SHELTER_MAX_CENTS = 100000000; // $1,000,000 a month keeps the proration math exact
 
-// Monthly amount text -> { cents } or { error }. Commas are allowed as
-// thousands separators only, so "1,20" is rejected rather than read as 120.
-function parseShelterAmount(text) {
+// Amount text -> { cents } or { error }. Commas are allowed as thousands
+// separators only, so "1,20" is rejected rather than read as 120.
+function parseAmount(text, { kind, per, maxCents }) {
   let s = String(text).trim();
-  if (s === '') return { error: 'enter a monthly amount, like 1200.00' };
+  if (s === '') return { error: `enter a ${kind} amount, like 1200.00` };
   if (/^-/.test(s)) return { error: 'cannot be negative' };
   if (s.includes(',')) {
     if (!/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(s)) return { error: 'has a misplaced comma; use commas only between thousands, like 1,200.00' };
@@ -245,8 +245,12 @@ function parseShelterAmount(text) {
   if (/^\d+\.\d{3,}$/.test(s)) return { error: 'has more than 2 decimal places' };
   const cents = parseCents(s);
   if (cents === null) return { error: 'is not a number like 1200.00' };
-  if (cents > SHELTER_MAX_CENTS) return { error: `is over ${formatMoney(SHELTER_MAX_CENTS)} a month` };
+  if (cents > maxCents) return { error: `is over ${formatMoney(maxCents)} ${per}` };
   return { cents };
+}
+
+function parseShelterAmount(text) {
+  return parseAmount(text, { kind: 'monthly', per: 'a month', maxCents: SHELTER_MAX_CENTS });
 }
 
 // Monthly cents -> cents for start..end. Each calendar month adds
@@ -301,6 +305,42 @@ function reconcileShelter(shelter, report) {
     });
 }
 
+// Income: yearly pay before tax, spread over 12 months, 365 days and 52 weeks of work.
+const INCOME_MAX_CENTS = 10000000000; // $100,000,000 a year
+
+function parseYearlyPay(text) {
+  return parseAmount(text, { kind: 'yearly', per: 'a year', maxCents: INCOME_MAX_CENTS });
+}
+
+// "37.5" -> 37.5 hours, or { error }.
+function parseHoursPerWeek(text) {
+  const s = String(text).trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return { error: 'is not a number of hours like 40 or 37.5' };
+  const hours = Number(s);
+  if (hours <= 0 || hours > 168) return { error: 'must be more than 0 and at most 168 (the hours in a week)' };
+  return { hours };
+}
+
+// Pay stub deductions, all optional. Gtl and an employer 401(k) match are
+// informational only (never taken from pay), so they are not here.
+const INCOME_DEDUCTIONS = [
+  { id: 'taxes', label: 'Taxes' },
+  { id: 'benefits', label: 'Benefits' },
+  { id: 'retirement', label: 'Retirement' },
+  { id: 'other', label: 'Other' },
+];
+
+// Gross cents + { taxes, benefits, ... } cents (missing = 0) -> what is left over.
+function incomeLeftover(grossCents, deductions) {
+  const deductionsCents = INCOME_DEDUCTIONS.reduce((s, d) => s + (deductions[d.id] || 0), 0);
+  return { deductionsCents, leftoverCents: grossCents - deductionsCents };
+}
+
+// Yearly cents -> rates in (fractional) cents; round only when formatting.
+function incomeRates(yearlyCents, hoursPerWeek) {
+  return { year: yearlyCents, month: yearlyCents / 12, day: yearlyCents / 365, hour: yearlyCents / (hoursPerWeek * 52) };
+}
+
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 });
 
@@ -323,5 +363,6 @@ if (typeof module !== 'undefined') {
     parseCsv, parseDate, formatDate, daysInclusive, parseCents, readTransactions,
     split, summarize, formatMoney, formatPercent, formatSplit,
     SHELTER_AREAS, SHELTER_MAX_CENTS, parseShelterAmount, prorateMonthly, summarizeShelter, reconcileShelter,
+    INCOME_MAX_CENTS, INCOME_DEDUCTIONS, parseYearlyPay, parseHoursPerWeek, incomeLeftover, incomeRates,
   };
 }
