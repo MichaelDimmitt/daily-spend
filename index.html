@@ -19,154 +19,174 @@
 
   <div id="report" hidden>
     <section aria-labelledby="h-period">
-      <h2 id="h-period">Period</h2>
-      <p class="dates">
-        <label>Start <input type="date" id="start" required></label>
-        <label>End <input type="date" id="end" required></label>
-      </p>
-      <p id="period-summary"></p>
-      <p id="period-warning" class="warning" role="status"></p>
+      <details open>
+        <summary><h2 id="h-period">Period</h2></summary>
+        <p class="dates">
+          <label>Start <input type="date" id="start" required></label>
+          <label>End <input type="date" id="end" required></label>
+        </p>
+        <p id="period-summary"></p>
+        <p id="period-warning" class="warning" role="status"></p>
+      </details>
     </section>
 
     <section aria-labelledby="h-overall">
-      <h2 id="h-overall">Overall</h2>
-      <p id="overall" class="big"></p>
+      <details open>
+        <summary><h2 id="h-overall">Overall</h2></summary>
+        <p id="overall" class="big"></p>
+      </details>
     </section>
 
     <section aria-labelledby="h-areas">
-      <h2 id="h-areas">By area</h2>
-      <p id="balance-error" class="error" role="alert"></p>
-      <table>
-        <thead>
-          <tr><th scope="col">Area</th><th scope="col">Per day</th><th scope="col">Split</th><th scope="col">Period total</th><th scope="col">Share of overall</th></tr>
-        </thead>
-        <tbody id="areas"></tbody>
-      </table>
+      <details open>
+        <summary><h2 id="h-areas">By area</h2></summary>
+        <p id="balance-error" class="error" role="alert"></p>
+        <table>
+          <thead>
+            <tr><th scope="col">Area</th><th scope="col">Per day</th><th scope="col">Split</th><th scope="col">Period total</th><th scope="col">Share of overall</th></tr>
+          </thead>
+          <tbody id="areas"></tbody>
+        </table>
+      </details>
     </section>
 
     <section aria-labelledby="h-other">
-      <h2 id="h-other">Everything else: top categories</h2>
-      <table>
-        <thead><tr><th scope="col">Category</th><th scope="col">Period total</th><th scope="col">Share of Everything else</th></tr></thead>
-        <tbody id="other"></tbody>
-      </table>
+      <details open>
+        <summary><h2 id="h-other">Everything else: top categories</h2></summary>
+        <table>
+          <thead><tr><th scope="col">Category</th><th scope="col">Period total</th><th scope="col">Share of Everything else</th></tr></thead>
+          <tbody id="other"></tbody>
+        </table>
+      </details>
     </section>
 
     <section aria-labelledby="h-attention">
-      <h2 id="h-attention">Needs attention</h2>
-      <ul id="attention"></ul>
+      <details open>
+        <summary><h2 id="h-attention">Needs attention</h2></summary>
+        <ul id="attention"></ul>
+      </details>
     </section>
 
     <section aria-labelledby="h-accounts">
-      <h2 id="h-accounts">Accounts</h2>
-      <p>Label each account. Unlabeled accounts still count, but their share is shown as “unlabeled”.</p>
-      <table>
-        <thead><tr><th scope="col">Account</th><th scope="col">Type</th></tr></thead>
-        <tbody id="accounts"></tbody>
-      </table>
+      <details open>
+        <summary><h2 id="h-accounts">Accounts</h2></summary>
+        <p>Label each account. Unlabeled accounts still count, but their share is shown as “unlabeled”.</p>
+        <table>
+          <thead><tr><th scope="col">Account</th><th scope="col">Type</th></tr></thead>
+          <tbody id="accounts"></tbody>
+        </table>
+      </details>
     </section>
 
     <section aria-labelledby="h-categories">
-      <h2 id="h-categories">Categories</h2>
-      <p>Change the area of any category. “Automatic” categories are not in the mapping: they count as Everything else when their net is spending, and are excluded otherwise.</p>
-      <table>
-        <thead><tr><th scope="col">Category</th><th scope="col">Net in period</th><th scope="col">Area</th></tr></thead>
-        <tbody id="categories"></tbody>
-      </table>
+      <details open>
+        <summary><h2 id="h-categories">Categories</h2></summary>
+        <p>Change the area of any category. “Automatic” categories are not in the mapping: they count as Everything else when their net is spending, and are excluded otherwise.</p>
+        <table>
+          <thead><tr><th scope="col">Category</th><th scope="col">Net in period</th><th scope="col">Area</th></tr></thead>
+          <tbody id="categories"></tbody>
+        </table>
+      </details>
     </section>
   </div>
 
   <section aria-labelledby="h-shelter">
-    <h2 id="h-shelter">Shelter costs</h2>
-    <p>Type in what you actually pay each month for rent and other shelter costs. Each month is prorated by its own length. No CSV needed.</p>
-    <p class="dates">
-      <label>Start <input type="date" id="shelter-start" required></label>
-      <label>End <input type="date" id="shelter-end" required></label>
-    </p>
-    <p id="shelter-period"></p>
-    <p id="shelter-warning" class="warning" role="status"></p>
-    <table>
-      <thead><tr><th scope="col">Label</th><th scope="col">Monthly amount ($)</th><th scope="col">Compare with</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
-      <tbody id="shelter-entries"></tbody>
-    </table>
-    <p>
-      <button type="button" id="shelter-add">Add entry</button>
-      <button type="button" id="shelter-clear">Clear saved shelter costs</button>
-      <span id="shelter-undo-wrap" role="status"></span>
-    </p>
-
-    <h3>Shelter cost per day</h3>
-    <p id="shelter-total" class="big"></p>
-    <table>
-      <thead><tr><th scope="col">Entry</th><th scope="col">Per day</th><th scope="col">Period total</th><th scope="col">Share of shelter</th></tr></thead>
-      <tbody id="shelter-by-entry"></tbody>
-    </table>
-    <table class="spaced">
-      <thead><tr><th scope="col">Area</th><th scope="col">Per month</th><th scope="col">Per day</th><th scope="col">Period total</th><th scope="col">Share of shelter</th></tr></thead>
-      <tbody id="shelter-by-area"></tbody>
-    </table>
-
-    <div id="shelter-reconcile" hidden>
-      <h3>Entered vs transactions</h3>
+    <details open>
+      <summary><h2 id="h-shelter">Shelter costs</h2></summary>
+      <p>Type in what you actually pay each month for rent and other shelter costs. Each month is prorated by its own length. No CSV needed.</p>
+      <p class="dates">
+        <label>Start <input type="date" id="shelter-start" required></label>
+        <label>End <input type="date" id="shelter-end" required></label>
+      </p>
+      <p id="shelter-period"></p>
+      <p id="shelter-warning" class="warning" role="status"></p>
       <table>
-        <thead><tr><th scope="col">Area</th><th scope="col">Entered per day</th><th scope="col">Transactions per day</th><th scope="col">Difference</th></tr></thead>
-        <tbody id="shelter-compare"></tbody>
+        <thead><tr><th scope="col">Label</th><th scope="col">Monthly amount ($)</th><th scope="col">Compare with</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+        <tbody id="shelter-entries"></tbody>
       </table>
-      <p class="tag">Not reconciled entries count in the shelter total but are not compared. On the transaction side, trash, water, internet and similar costs sit in Everything else.</p>
-    </div>
+      <p>
+        <button type="button" id="shelter-add">Add entry</button>
+        <button type="button" id="shelter-clear">Clear saved shelter costs</button>
+        <span id="shelter-undo-wrap" role="status"></span>
+      </p>
+
+      <h3>Shelter cost per day</h3>
+      <p id="shelter-total" class="big"></p>
+      <table>
+        <thead><tr><th scope="col">Entry</th><th scope="col">Per day</th><th scope="col">Period total</th><th scope="col">Share of shelter</th></tr></thead>
+        <tbody id="shelter-by-entry"></tbody>
+      </table>
+      <table class="spaced">
+        <thead><tr><th scope="col">Area</th><th scope="col">Per month</th><th scope="col">Per day</th><th scope="col">Period total</th><th scope="col">Share of shelter</th></tr></thead>
+        <tbody id="shelter-by-area"></tbody>
+      </table>
+
+      <div id="shelter-reconcile" hidden>
+        <h3>Entered vs transactions</h3>
+        <table>
+          <thead><tr><th scope="col">Area</th><th scope="col">Entered per day</th><th scope="col">Transactions per day</th><th scope="col">Difference</th></tr></thead>
+          <tbody id="shelter-compare"></tbody>
+        </table>
+        <p class="tag">Not reconciled entries count in the shelter total but are not compared. On the transaction side, trash, water, internet and similar costs sit in Everything else.</p>
+      </div>
+    </details>
   </section>
 
   <section aria-labelledby="h-income">
-    <h2 id="h-income">Income</h2>
-    <p>Type your yearly gross pay, and optionally what comes out of it, as on a pay stub. Year-to-date figures from a December pay stub are close to a full year. These boxes are saved in this browser.</p>
-    <table>
-      <thead><tr><th scope="col">Item</th><th scope="col">Amount per year ($)</th></tr></thead>
-      <tbody id="income-inputs"></tbody>
-    </table>
-    <p class="dates spaced">
-      <label>Hours per week <input type="text" id="income-hours" inputmode="decimal" maxlength="6" value="40" aria-describedby="income-hours-error"></label>
-      <span id="income-hours-error" class="field-error"></span>
-    </p>
-    <p>
-      <button type="button" id="income-clear">Clear saved income</button>
-      <span id="income-undo-wrap" role="status"></span>
-    </p>
-    <p id="income-warning" class="warning" role="status"></p>
-    <div id="income-results" hidden>
-      <p id="income-leftover" class="big"></p>
+    <details open>
+      <summary><h2 id="h-income">Income</h2></summary>
+      <p>Type your yearly gross pay, and optionally what comes out of it, as on a pay stub. Year-to-date figures from a December pay stub are close to a full year. These boxes are saved in this browser.</p>
       <table>
-        <thead><tr><th scope="col">Per</th><th scope="col">Gross</th><th scope="col">Left over</th><th scope="col">Based on</th></tr></thead>
-        <tbody id="income-rates"></tbody>
+        <thead><tr><th scope="col">Item</th><th scope="col">Amount per year ($)</th></tr></thead>
+        <tbody id="income-inputs"></tbody>
       </table>
-      <table class="spaced">
-        <thead><tr><th scope="col">Where gross goes</th><th scope="col">Per year</th><th scope="col">Per month</th><th scope="col">Share of gross</th></tr></thead>
-        <tbody id="income-breakdown"></tbody>
-      </table>
-    </div>
+      <p class="dates spaced">
+        <label>Hours per week <input type="text" id="income-hours" inputmode="decimal" maxlength="6" value="40" aria-describedby="income-hours-error"></label>
+        <span id="income-hours-error" class="field-error"></span>
+      </p>
+      <p>
+        <button type="button" id="income-clear">Clear saved income</button>
+        <span id="income-undo-wrap" role="status"></span>
+      </p>
+      <p id="income-warning" class="warning" role="status"></p>
+      <div id="income-results" hidden>
+        <p id="income-leftover" class="big"></p>
+        <table>
+          <thead><tr><th scope="col">Per</th><th scope="col">Gross</th><th scope="col">Left over</th><th scope="col">Based on</th></tr></thead>
+          <tbody id="income-rates"></tbody>
+        </table>
+        <table class="spaced">
+          <thead><tr><th scope="col">Where gross goes</th><th scope="col">Per year</th><th scope="col">Per month</th><th scope="col">Share of gross</th></tr></thead>
+          <tbody id="income-breakdown"></tbody>
+        </table>
+      </div>
+    </details>
   </section>
 
   <section aria-labelledby="h-transfer">
-    <h2 id="h-transfer">Move to another computer</h2>
-    <p>Export saves your account labels, category changes, shelter costs, income boxes and any loaded transactions to one CSV file. Import that file in this page on another computer to get them back. If the two copies of the page are different versions, see <a href="MIGRATING.md">MIGRATING.md</a>.</p>
-    <p class="warning">The file contains your settings and any loaded transactions, including amounts. Keep it private.</p>
-    <p>
-      <button type="button" id="export">Export</button>
-      <span id="export-status" role="status"></span>
-    </p>
-    <p>
-      <label for="import-file">Import a daily-spend export</label>
-      <input type="file" id="import-file" accept=".csv,text/csv">
-    </p>
-    <div id="import-error" class="error" role="alert"></div>
-    <div id="import-confirm" hidden>
-      <p id="import-summary"></p>
+    <details open>
+      <summary><h2 id="h-transfer">Move to another computer</h2></summary>
+      <p>Export saves your account labels, category changes, shelter costs, income boxes and any loaded transactions to one CSV file. Import that file in this page on another computer to get them back. If the two copies of the page are different versions, see <a href="MIGRATING.md">MIGRATING.md</a>.</p>
+      <p class="warning">The file contains your settings and any loaded transactions, including amounts. Keep it private.</p>
       <p>
-        <button type="button" id="import-apply">Replace with the file's data</button>
-        <button type="button" id="import-cancel">Cancel</button>
+        <button type="button" id="export">Export</button>
+        <span id="export-status" role="status"></span>
       </p>
-    </div>
-    <p><span id="transfer-undo-wrap" role="status"></span></p>
-    <p id="page-version" class="tag"></p>
+      <p>
+        <label for="import-file">Import a daily-spend export</label>
+        <input type="file" id="import-file" accept=".csv,text/csv">
+      </p>
+      <div id="import-error" class="error" role="alert"></div>
+      <div id="import-confirm" hidden>
+        <p id="import-summary"></p>
+        <p>
+          <button type="button" id="import-apply">Replace with the file's data</button>
+          <button type="button" id="import-cancel">Cancel</button>
+        </p>
+      </div>
+      <p><span id="transfer-undo-wrap" role="status"></span></p>
+      <p id="page-version" class="tag"></p>
+    </details>
   </section>
 </main>
 <script src="logic.js"></script>
