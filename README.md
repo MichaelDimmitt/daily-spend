@@ -22,6 +22,9 @@ built with ai
 4. Check **Needs attention**, and assign any unknown categories an area under **Categories**.
 5. Change the start and end dates if you want a different period.
 
+Click a section's heading to collapse or expand it. A collapsed section opens by
+itself when it has a new warning or error to show.
+
 Only your account labels, category changes, shelter cost entries and income boxes
 are saved, in `localStorage`. If storage is blocked, the page still works and simply
 forgets them when you close it. **Clear saved shelter costs** and **Clear saved

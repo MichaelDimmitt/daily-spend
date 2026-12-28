@@ -36,6 +36,17 @@
     return node;
   }
 
+  // Opens the section holding node, so a closed section never hides a problem.
+  function reveal(node) {
+    node.closest('details').open = true;
+  }
+
+  // Sets a message, opening its section only when the message is new: the user can close it again.
+  function say(node, text) {
+    if (text && text !== node.textContent) reveal(node);
+    node.textContent = text;
+  }
+
   function row(cells) {
     const tr = el('tr');
     for (const c of cells) tr.append(c instanceof Node ? c : el('td', c));
@@ -127,7 +138,7 @@
     const start = parseDate($('start').value);
     const end = parseDate($('end').value);
     if (start === null || end === null || end < start) {
-      $('period-warning').textContent = 'Pick a start date on or before the end date.';
+      say($('period-warning'), 'Pick a start date on or before the end date.');
       return null;
     }
     const categoryAreas = Object.assign(Object.create(null), DEFAULT_CATEGORY_AREAS, settings.categoryAreas);
@@ -136,15 +147,18 @@
     const withSplit = (sp) => (sp.parts.length ? ` (${formatSplit(sp)})` : '');
 
     $('period-summary').textContent = `${formatDate(start)} to ${formatDate(end)}: ${s.days} day${s.days === 1 ? '' : 's'}, counting both ends. File covers ${formatDate(data.first)} to ${formatDate(data.last)}.`;
-    $('period-warning').textContent =
+    say(
+      $('period-warning'),
       start < data.first || end > data.last
         ? 'Warning: this period extends beyond the dates in the file, so days with no data count as zero spend.'
-        : '';
+        : ''
+    );
 
     $('overall').textContent = perDay(s.overall.cents) + withSplit(s.overall.split);
-    $('balance-error').textContent = s.balanced
-      ? ''
-      : `Error: the areas add up to ${formatMoney(s.areaSum)}, but Overall is ${formatMoney(s.overall.cents)}. Check the category areas below.`;
+    say(
+      $('balance-error'),
+      s.balanced ? '' : `Error: the areas add up to ${formatMoney(s.areaSum)}, but Overall is ${formatMoney(s.overall.cents)}. Check the category areas below.`
+    );
 
     $('areas').replaceChildren(
       ...s.areas.map((a) =>
@@ -179,6 +193,7 @@
       items.push(`Category not in mapping: ${c.category}, ${kind}, ${where}.`);
     }
     for (const m of data.malformed) items.push(`Malformed row ${m.row}: ${m.reason}. Not counted.`);
+    if (items.length && items.join('') !== $('attention').textContent) reveal($('attention'));
     if (!items.length) items.push('Nothing needs attention.');
     $('attention').replaceChildren(...items.map((t) => el('li', t)));
   }
@@ -328,7 +343,7 @@
       const r = parseShelterAmount(e.amount);
       // A blank amount is still being filled in until its field loses focus or Add is clicked again.
       const show = r.error && (e.amount.trim() !== '' || touched.has(e));
-      $(`shelter-error-${i}`).textContent = show ? `${entryName(e, i)}: amount ${r.error}.` : '';
+      say($(`shelter-error-${i}`), show ? `${entryName(e, i)}: amount ${r.error}.` : '');
       $(`shelter-amount-${i}`).setAttribute('aria-invalid', String(!!show));
       if (show) bad.push(entryName(e, i));
       else if (!r.error) valid.push({ label: entryName(e, i), cents: r.cents, area: e.area });
@@ -338,18 +353,21 @@
     const end = parseDate(endInput.value);
     const results = ['shelter-by-entry', 'shelter-by-area', 'shelter-compare'];
     if (start === null || end === null || end < start) {
-      $('shelter-warning').textContent = 'Pick a start date on or before the end date.';
-      $('shelter-period').textContent = $('shelter-total').textContent = '';
+      say($('shelter-warning'), 'Pick a start date on or before the end date.');
+      $('shelter-period').textContent = $('shelter-total').textContent = $('shelter-rollup').textContent = '';
       for (const id of results) $(id).replaceChildren();
       $('shelter-reconcile').hidden = true;
       return;
     }
-    $('shelter-warning').textContent = bad.length ? `Not counted until the amount is fixed: ${bad.join(', ')}.` : '';
+    say($('shelter-warning'), bad.length ? `Not counted until the amount is fixed: ${bad.join(', ')}.` : '');
 
     const sh = summarizeShelter(valid, start, end);
     const perDay = (cents) => `${formatMoney(cents / sh.days)}/day`;
     $('shelter-period').textContent = `${data ? 'Using the report period: ' : ''}${formatDate(start)} to ${formatDate(end)}: ${sh.days} day${sh.days === 1 ? '' : 's'}, counting both ends.`;
-    $('shelter-total').textContent = `${perDay(sh.cents)} (${formatMoney(sh.cents)} over the period)`;
+    // A year counts 365 days and a month a twelfth of that, as in Income.
+    const year = (sh.cents / sh.days) * 365;
+    $('shelter-total').textContent = `${formatMoney(year)}/year, ${formatMoney(year / 12)}/month, ${perDay(sh.cents)}`;
+    $('shelter-rollup').textContent = sh.entries.length ? `${formatMoney(year)}/year` : '';
 
     $('shelter-by-entry').replaceChildren(
       ...(sh.entries.length
@@ -418,6 +436,7 @@
 
   function importError(message, detail) {
     $('import-error').replaceChildren(el('p', message), ...(detail ? [detail] : []));
+    reveal($('import-error'));
   }
 
   async function onImportFile() {
@@ -474,6 +493,7 @@
           `${formatDate(Math.min(...days))} to ${formatDate(Math.max(...days))}.`
         : `It has no transactions, so ${data ? 'the ones loaded now are kept' : 'none are loaded'}.`);
     $('import-confirm').hidden = false;
+    reveal($('import-apply'));
     $('import-apply').focus();
   }
 
@@ -572,28 +592,29 @@
     for (const item of INCOME_ITEMS) {
       const text = $(`income-${item.id}`).value;
       const r = text.trim() === '' ? { cents: item.id === 'gross' ? null : 0 } : parseYearlyPay(text);
-      $(`income-${item.id}-error`).textContent = r.error ? `${item.label} ${r.error}.` : '';
+      say($(`income-${item.id}-error`), r.error ? `${item.label} ${r.error}.` : '');
       $(`income-${item.id}`).setAttribute('aria-invalid', String(!!r.error));
       if (r.error) invalid = true;
       amounts[item.id] = r.cents;
     }
     const hours = parseHoursPerWeek($('income-hours').value);
-    $('income-hours-error').textContent = hours.error ? `Hours per week ${hours.error}.` : '';
+    say($('income-hours-error'), hours.error ? `Hours per week ${hours.error}.` : '');
     $('income-hours').setAttribute('aria-invalid', String(!!hours.error));
 
     const ready = !invalid && !hours.error && amounts.gross !== null;
     $('income-results').hidden = !ready;
+    $('income-rollup').textContent = '';
     if (!ready) {
-      $('income-warning').textContent = '';
+      say($('income-warning'), '');
       return;
     }
     const gross = amounts.gross;
     const { deductionsCents, leftoverCents } = incomeLeftover(gross, amounts);
-    $('income-warning').textContent =
-      leftoverCents < 0 ? `The deductions add up to ${formatMoney(deductionsCents)}, more than gross pay of ${formatMoney(gross)}.` : '';
+    say($('income-warning'), leftoverCents < 0 ? `The deductions add up to ${formatMoney(deductionsCents)}, more than gross pay of ${formatMoney(gross)}.` : '');
     const g = incomeRates(gross, hours.hours);
     const l = incomeRates(leftoverCents, hours.hours);
     $('income-leftover').textContent = `Left over: ${formatMoney(l.year)}/year, ${formatMoney(l.month)}/month, ${formatMoney(l.hour)}/hour`;
+    $('income-rollup').textContent = `Left over: ${formatMoney(l.year)}/year`;
     $('income-rates').replaceChildren(
       ...[
         ['Year', 'year', 'yearly amounts'],

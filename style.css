@@ -26,7 +26,9 @@ body {
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 main { max-width: 60rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
-h2 { margin-top: 2rem; border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; margin: 2rem 0 0.83em; border-bottom: 1px solid var(--line); font-size: 1.5em; font-weight: bold; }
+summary h2 { display: inline; font-size: inherit; margin: 0; }
+.rollup { margin-left: 0.5rem; font-size: 1rem; font-weight: normal; color: var(--muted); }
 .big { font-size: 1.75rem; font-weight: 600; margin: 0.25rem 0; }
 .dates label { margin-right: 1rem; }
 table { border-collapse: collapse; width: 100%; }
