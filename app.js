@@ -628,7 +628,7 @@
     const g = incomeRates(gross, hours.hours);
     const l = incomeRates(leftoverCents, hours.hours);
     $('income-leftover').textContent = `Left over: ${formatMoney(l.year)}/year, ${formatMoney(l.month)}/month, ${formatMoney(l.hour)}/hour`;
-    $('income-rollup').textContent = `Left over: ${formatMoney(l.year)}/year`;
+    $('income-rollup').textContent = `Left over: ${formatMoney(l.year)}/year, ${formatMoney(l.day)}/day`;
     $('income-rates').replaceChildren(
       ...[
         ['Year', 'year', 'yearly amounts'],
