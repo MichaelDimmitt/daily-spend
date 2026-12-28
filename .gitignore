@@ -1,0 +1,4 @@
+# Never commit real exports. Only the fake fixture is tracked.
+*.csv
+!fixture.csv
+.DS_Store

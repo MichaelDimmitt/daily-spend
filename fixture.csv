@@ -1,0 +1,18 @@
+Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
+2026-01-01,Landlord LLC,Rent,Chase Checking,LANDLORD LLC ACH,,-1500.00,
+2026-01-02,PG&E,Gas & Electric,Chase Checking,PGE WEB PAY,,-120.00,
+2026-01-03,Blue Bottle,Coffee Shops,Amex Gold,BLUE BOTTLE #12,,-6.50,
+2026-01-04,"Joe's Bar, Grill",Restaurants & Bars,Amex Gold,"JOES BAR, GRILL","Said ""best wings""",-45.00,
+2026-01-05,Target,Shopping,Amex Gold,TARGET 0042,,-80.00,
+2026-01-06,Target,Shopping,Amex Gold,TARGET 0042 RETURN,Refund,20.00,
+2026-01-06,Amex,Credit Card Payment,Chase Checking,AMEX EPAYMENT,,-500.00,
+2026-01-06,Amex,Credit Card Payment,Amex Gold,PAYMENT THANK YOU,,500.00,
+2026-01-07,Savings,Transfer,Chase Checking,TRANSFER TO SAV,,-200.00,
+2026-01-08,Acme Payroll,Paychecks,Chase Checking,ACME PAYROLL,,3000.00,
+2026-01-08,Corner Cafe,Coffee Shops,Chase Checking,CORNER CAFE,"two lines
+of notes",-4.25,
+2026-01-08,Mystery Shop,Shopping,Chase Checking,MYSTERY,,N/A,
+2026-01-09,Sam,Restaurants & Bars,Venmo,VENMO SAM,Dinner split,-30.00,
+2026-01-09,Pet Palace,Pets,Amex Gold,PET PALACE,,-25.00,
+2026-01-10,Dive Bar,Restaurants & Bars,Chase Checking,DIVE BAR,,-15.50,
+2026-01-10,Work,Reimbursement,Chase Checking,ACME EXPENSES,,40.00,

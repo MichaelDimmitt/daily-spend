@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily spend</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Daily spend</h1>
+  <p>Pick a Monarch Money transactions CSV. It is read in this tab only and never leaves your computer.</p>
+  <p>
+    <label for="file">Transactions CSV</label>
+    <input type="file" id="file" accept=".csv,text/csv">
+  </p>
+  <div id="error" class="error" role="alert"></div>
+
+  <div id="report" hidden>
+    <section aria-labelledby="h-period">
+      <h2 id="h-period">Period</h2>
+      <p class="dates">
+        <label>Start <input type="date" id="start" required></label>
+        <label>End <input type="date" id="end" required></label>
+      </p>
+      <p id="period-summary"></p>
+      <p id="period-warning" class="warning" role="status"></p>
+    </section>
+
+    <section aria-labelledby="h-overall">
+      <h2 id="h-overall">Overall</h2>
+      <p id="overall" class="big"></p>
+    </section>
+
+    <section aria-labelledby="h-areas">
+      <h2 id="h-areas">By area</h2>
+      <p id="balance-error" class="error" role="alert"></p>
+      <table>
+        <thead>
+          <tr><th scope="col">Area</th><th scope="col">Per day</th><th scope="col">Split</th><th scope="col">Period total</th><th scope="col">Share of overall</th></tr>
+        </thead>
+        <tbody id="areas"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="h-other">
+      <h2 id="h-other">Everything else: top categories</h2>
+      <table>
+        <thead><tr><th scope="col">Category</th><th scope="col">Period total</th><th scope="col">Share of Everything else</th></tr></thead>
+        <tbody id="other"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="h-attention">
+      <h2 id="h-attention">Needs attention</h2>
+      <ul id="attention"></ul>
+    </section>
+
+    <section aria-labelledby="h-accounts">
+      <h2 id="h-accounts">Accounts</h2>
+      <p>Label each account. Unlabeled accounts still count, but their share is shown as “unlabeled”.</p>
+      <table>
+        <thead><tr><th scope="col">Account</th><th scope="col">Type</th></tr></thead>
+        <tbody id="accounts"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="h-categories">
+      <h2 id="h-categories">Categories</h2>
+      <p>Change the area of any category. “Automatic” categories are not in the mapping: they count as Everything else when their net is spending, and are excluded otherwise.</p>
+      <table>
+        <thead><tr><th scope="col">Category</th><th scope="col">Net in period</th><th scope="col">Area</th></tr></thead>
+        <tbody id="categories"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
