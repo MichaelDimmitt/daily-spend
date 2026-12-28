@@ -16,10 +16,10 @@ built with ai
 4. Check **Needs attention**, and assign any unknown categories an area under **Categories**.
 5. Change the start and end dates if you want a different period.
 
-Only your account labels, category changes and shelter cost entries are saved, in
-`localStorage`. If storage is blocked, the page still works and simply forgets them
-when you close it. **Clear saved shelter costs** removes the entries (with an Undo
-until you add a new one).
+Only your account labels, category changes, shelter cost entries and income boxes
+are saved, in `localStorage`. If storage is blocked, the page still works and simply
+forgets them when you close it. **Clear saved shelter costs** and **Clear saved
+income** remove those (each with an Undo, until you change that section again).
 
 To try it with fake data, pick `fixture.csv`.
 
@@ -66,6 +66,16 @@ entry is compared with: Housing, Gas + electric, or Not reconciled.
   similar costs are in Everything else.
 - Amounts are numbers like `1200`, `1,200` or `1,200.00`, from 0 up to $1,000,000 a
   month. Commas only go between thousands, so `1,20` is rejected rather than read as 120. Entries with a bad amount stay in the list with a message and aren't counted.
+
+## Income
+
+Under **Income**, type your yearly gross pay and, optionally, yearly Taxes,
+Benefits, Retirement and Other deductions, as on a pay stub (commas allowed). The
+page shows gross and what's left over per year, month (÷ 12), day (÷ 365 calendar
+days) and hour (÷ hours per week × 52; 40 by default), plus where gross goes.
+Blank deductions count as $0. Items a pay stub lists only for information, such as
+Gtl or an employer 401(k) match, aren't taken from pay and aren't included.
+The boxes are saved in this browser; **Clear saved income** removes them.
 
 ## Input
 

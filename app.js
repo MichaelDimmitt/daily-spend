@@ -1,6 +1,6 @@
 'use strict';
 // Page wiring. Transactions live only in memory; localStorage holds only
-// account labels, category-area overrides and shelter entries, and every access may fail.
+// account labels, category-area overrides, shelter entries and income boxes, and every access may fail.
 (function () {
   const STORAGE_KEY = 'daily-spend:settings:v1';
   const ACCOUNT_TYPES = ['ch', 'cc', 'exclude'];
@@ -8,13 +8,15 @@
   const SHELTER_AREA_IDS = SHELTER_AREAS.map((a) => a.id);
   const LABEL_MAX = 100;
   const AMOUNT_MAX = 20;
+  const HOURS_MAX = 6;
+  const INCOME_FIELDS = ['gross', ...INCOME_DEDUCTIONS.map((d) => d.id), 'hours'];
   const $ = (id) => document.getElementById(id);
 
   let data = null; // { transactions, malformed, dataRows, accounts, categories, first, last }
   const settings = loadSettings();
 
   function loadSettings() {
-    const clean = { accountLabels: Object.create(null), categoryAreas: Object.create(null), shelter: [] };
+    const clean = { accountLabels: Object.create(null), categoryAreas: Object.create(null), shelter: [], income: Object.create(null) };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
       for (const [k, v] of Object.entries(saved.accountLabels || {})) if (ACCOUNT_TYPES.includes(v)) clean.accountLabels[k] = v;
@@ -22,6 +24,10 @@
       for (const e of Array.isArray(saved.shelter) ? saved.shelter : []) {
         if (e && typeof e.label === 'string' && e.label.length <= LABEL_MAX && typeof e.amount === 'string' &&
           e.amount.length <= AMOUNT_MAX && SHELTER_AREA_IDS.includes(e.area)) clean.shelter.push({ label: e.label, amount: e.amount, area: e.area });
+      }
+      for (const k of INCOME_FIELDS) {
+        const v = saved.income && Object.hasOwn(saved.income, k) ? saved.income[k] : undefined;
+        if (typeof v === 'string' && v.length <= (k === 'hours' ? HOURS_MAX : AMOUNT_MAX)) clean.income[k] = v;
       }
     } catch (e) {
       // Storage unavailable or corrupt: start with no labels.
@@ -233,7 +239,6 @@
   }
 
   // Shelter costs. Entries keep the raw amount text so a bad one is shown, never dropped.
-  let cleared = null; // entries removed by the last Clear, until Undo or Add
   const touched = new WeakSet(); // entries whose blank amount should now be flagged
 
   function entryName(e, i) {
@@ -300,23 +305,19 @@
     );
   }
 
-  function showUndo() {
-    if (!cleared) {
-      $('shelter-undo-wrap').replaceChildren();
+  // Shows "<text> [Undo]" in wrapId, or removes the offer when text is empty.
+  function offerUndo(wrapId, text, onUndo) {
+    if (!text) {
+      $(wrapId).replaceChildren();
       return;
     }
     const undo = el('button', 'Undo');
     undo.type = 'button';
     undo.addEventListener('click', () => {
-      settings.shelter = cleared;
-      cleared = null;
-      showUndo();
-      renderShelterEntries();
-      changed();
-      $('shelter-clear').focus();
+      $(wrapId).replaceChildren();
+      onUndo();
     });
-    const n = cleared.length;
-    $('shelter-undo-wrap').replaceChildren(`Cleared ${n} saved entr${n === 1 ? 'y' : 'ies'}. `, undo);
+    $(wrapId).replaceChildren(`${text} `, undo);
     undo.focus();
   }
 
@@ -396,9 +397,117 @@
     return [Date.UTC(y, m, 1) / 86400000, Date.UTC(y, m + 1, 0) / 86400000];
   }
 
+  // Income boxes are saved as typed, so a bad value comes back with its message.
+  const INCOME_ITEMS = [{ id: 'gross', label: 'Gross pay' }, ...INCOME_DEDUCTIONS];
+
+  function buildIncomeInputs() {
+    $('income-inputs').replaceChildren(
+      ...INCOME_ITEMS.map((item) => {
+        const input = el('input');
+        input.type = 'text';
+        input.id = `income-${item.id}`;
+        input.inputMode = 'decimal';
+        input.maxLength = 20;
+        input.placeholder = item.id === 'gross' ? '80,000' : 'optional';
+        input.setAttribute('aria-describedby', `income-${item.id}-error`);
+        input.addEventListener('input', onIncomeInput);
+        const label = el('label', item.label);
+        label.htmlFor = input.id;
+        const th = el('th');
+        th.scope = 'row';
+        th.append(label);
+        const error = el('span', undefined, 'field-error');
+        error.id = `income-${item.id}-error`;
+        return row([th, wrap(input, error)]);
+      })
+    );
+  }
+
+  function onIncomeInput() {
+    offerUndo('income-undo-wrap', '');
+    for (const k of INCOME_FIELDS) {
+      const v = $(`income-${k}`).value;
+      if (v.trim() === '' || (k === 'hours' && v.trim() === '40')) delete settings.income[k];
+      else settings.income[k] = v;
+    }
+    saveSettings();
+    renderIncome();
+  }
+
+  function setIncomeInputs(values) {
+    for (const k of INCOME_FIELDS) $(`income-${k}`).value = Object.hasOwn(values, k) ? values[k] : k === 'hours' ? '40' : '';
+  }
+
+  function renderIncome() {
+    $('income-clear').disabled = !Object.keys(settings.income).length;
+    const amounts = Object.create(null);
+    let invalid = false;
+    for (const item of INCOME_ITEMS) {
+      const text = $(`income-${item.id}`).value;
+      const r = text.trim() === '' ? { cents: item.id === 'gross' ? null : 0 } : parseYearlyPay(text);
+      $(`income-${item.id}-error`).textContent = r.error ? `${item.label} ${r.error}.` : '';
+      $(`income-${item.id}`).setAttribute('aria-invalid', String(!!r.error));
+      if (r.error) invalid = true;
+      amounts[item.id] = r.cents;
+    }
+    const hours = parseHoursPerWeek($('income-hours').value);
+    $('income-hours-error').textContent = hours.error ? `Hours per week ${hours.error}.` : '';
+    $('income-hours').setAttribute('aria-invalid', String(!!hours.error));
+
+    const ready = !invalid && !hours.error && amounts.gross !== null;
+    $('income-results').hidden = !ready;
+    if (!ready) {
+      $('income-warning').textContent = '';
+      return;
+    }
+    const gross = amounts.gross;
+    const { deductionsCents, leftoverCents } = incomeLeftover(gross, amounts);
+    $('income-warning').textContent =
+      leftoverCents < 0 ? `The deductions add up to ${formatMoney(deductionsCents)}, more than gross pay of ${formatMoney(gross)}.` : '';
+    const g = incomeRates(gross, hours.hours);
+    const l = incomeRates(leftoverCents, hours.hours);
+    $('income-leftover').textContent = `Left over: ${formatMoney(l.year)}/year, ${formatMoney(l.month)}/month, ${formatMoney(l.hour)}/hour`;
+    $('income-rates').replaceChildren(
+      ...[
+        ['Year', 'year', 'yearly amounts'],
+        ['Month', 'month', '12 months'],
+        ['Day', 'day', '365 calendar days, counted like daily spend'],
+        ['Hour', 'hour', `${hours.hours} hours × 52 weeks = ${(hours.hours * 52).toLocaleString('en-US')} hours`],
+      ].map(([per, key, basis]) => {
+        const th = el('th', per);
+        th.scope = 'row';
+        return row([th, num(formatMoney(g[key])), num(formatMoney(l[key])), basis]);
+      })
+    );
+    $('income-breakdown').replaceChildren(
+      ...[...INCOME_DEDUCTIONS.map((d) => [d.label, amounts[d.id]]), ['Left over', leftoverCents]].map(([label, cents]) => {
+        const th = el('th', label);
+        th.scope = 'row';
+        return row([th, num(formatMoney(cents)), num(formatMoney(cents / 12)), barCell(cents, gross)]);
+      })
+    );
+  }
+  buildIncomeInputs();
+  setIncomeInputs(settings.income); // also overrides the browser restoring old values on reload
+  $('income-hours').addEventListener('input', onIncomeInput);
+  $('income-clear').addEventListener('click', () => {
+    const removed = settings.income;
+    settings.income = Object.create(null);
+    saveSettings();
+    setIncomeInputs(settings.income);
+    renderIncome();
+    offerUndo('income-undo-wrap', 'Cleared saved income.', () => {
+      settings.income = removed;
+      saveSettings();
+      setIncomeInputs(removed);
+      renderIncome();
+      $('income-clear').focus();
+    });
+  });
+  renderIncome();
+
   $('shelter-add').addEventListener('click', () => {
-    cleared = null;
-    showUndo();
+    offerUndo('shelter-undo-wrap', '');
     for (const e of settings.shelter) touched.add(e);
     settings.shelter.push({ label: '', amount: '', area: 'housing' });
     renderShelterEntries();
@@ -406,11 +515,17 @@
     $('shelter-entries').querySelector('tr:last-child input').focus();
   });
   $('shelter-clear').addEventListener('click', () => {
-    cleared = settings.shelter;
+    const removed = settings.shelter;
     settings.shelter = [];
     renderShelterEntries();
     changed();
-    showUndo();
+    const n = removed.length;
+    offerUndo('shelter-undo-wrap', `Cleared ${n} saved entr${n === 1 ? 'y' : 'ies'}.`, () => {
+      settings.shelter = removed;
+      renderShelterEntries();
+      changed();
+      $('shelter-clear').focus();
+    });
   });
   [$('shelter-start').value, $('shelter-end').value] = monthBounds().map(formatDate);
   $('shelter-start').addEventListener('change', render);
