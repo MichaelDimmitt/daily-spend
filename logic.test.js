@@ -61,8 +61,8 @@ test('readTransactions matches columns by name and lists what is missing', () =>
 
 test('fixture: malformed rows are reported by row number', () => {
   const r = loadFixture();
-  assert.equal(r.dataRows, 16);
-  assert.equal(r.transactions.length, 15);
+  assert.equal(r.dataRows, 17);
+  assert.equal(r.transactions.length, 16);
   assert.deepEqual(r.malformed, [{ row: 13, reason: 'amount "N/A" is not a number like -12.34' }]);
 });
 
@@ -81,22 +81,25 @@ test('fixture totals match the hand-worked numbers', () => {
   // Coffee: 6.50 cc + 4.25 ch = 10.75 -> 39.5% / 60.5% -> 40% ch, 60% cc
   assert.equal(area('coffee').cents, 1075);
   assert.equal(L.formatSplit(area('coffee').split), '40% ch, 60% cc');
-  // Everything else: Restaurants & Bars 45.00 cc + 30.00 Venmo + 15.50 ch, Pets 25.00 cc = 115.50
+  // Auto maintenance: 60.00 (cc)
+  assert.equal(area('auto').cents, 6000);
+  assert.equal(L.formatSplit(area('auto').split), '100% cc');
+  // Everything else: Restaurants & Bars 45.00 cc + 30.00 Venmo + 15.50 ch, Llama Rental (unknown) 25.00 cc = 115.50
   assert.equal(area('other').cents, 11550);
   assert.deepEqual(area('other').byType, { ch: 1550, cc: 7000, unlabeled: 3000 });
   assert.deepEqual(area('other').categories, [
     { category: 'Restaurants & Bars', cents: 9050 },
-    { category: 'Pets', cents: 2500 },
+    { category: 'Llama Rental', cents: 2500 },
   ]);
   // 13.42 / 60.61 / 25.97 -> floors 13/60/25, the two largest remainders get +1
   assert.equal(L.formatSplit(area('other').split), '13% ch, 61% cc, 26% unlabeled');
 
-  // Overall: 1500 + 120 + 60 + 10.75 + 115.50 = 1806.25 -> 180.625/day
-  // ch 1639.75 (90.78%), cc 136.50 (7.56%), unlabeled 30.00 (1.66%) -> 91 / 7 / 2
-  assert.equal(s.overall.cents, 180625);
-  assert.deepEqual(s.overall.byType, { ch: 163975, cc: 13650, unlabeled: 3000 });
-  assert.equal(L.formatSplit(s.overall.split), '91% ch, 7% cc, 2% unlabeled');
-  assert.equal(L.formatMoney(s.overall.cents / s.days), '$180.63');
+  // Overall: 1500 + 120 + 60 + 10.75 + 60 + 115.50 = 1866.25 -> 186.625/day
+  // ch 1639.75 (87.86%), cc 196.50 (10.53%), unlabeled 30.00 (1.61%) -> floors 87/10/1, +1 to ch and unlabeled
+  assert.equal(s.overall.cents, 186625);
+  assert.deepEqual(s.overall.byType, { ch: 163975, cc: 19650, unlabeled: 3000 });
+  assert.equal(L.formatSplit(s.overall.split), '88% ch, 10% cc, 2% unlabeled');
+  assert.equal(L.formatMoney(s.overall.cents / s.days), '$186.63');
   assert.ok(s.balanced);
   assert.equal(s.areaSum, s.overall.cents);
 });
@@ -109,9 +112,8 @@ test('fixture: card payments, transfers, paychecks and positive unknown categori
   assert.deepEqual(
     s.unknown.map(({ category, cents, area }) => ({ category, cents, area })).sort((a, b) => a.category.localeCompare(b.category)),
     [
-      { category: 'Pets', cents: -2500, area: 'other' },
+      { category: 'Llama Rental', cents: -2500, area: 'other' },
       { category: 'Reimbursement', cents: 4000, area: 'excluded' },
-      { category: 'Restaurants & Bars', cents: -9050, area: 'other' },
     ]
   );
 });
@@ -125,6 +127,15 @@ test('excluded accounts and the period window drop transactions', () => {
   });
   assert.equal(s.days, 2);
   assert.equal(s.overall.cents, 0);
+});
+
+test('standard Monarch categories are mapped; Uncategorized and Travel & Vacation are not', () => {
+  assert.equal(L.DEFAULT_CATEGORY_AREAS['Auto Maintenance'], 'auto');
+  assert.equal(L.DEFAULT_CATEGORY_AREAS['Groceries'], 'other');
+  assert.equal(L.DEFAULT_CATEGORY_AREAS['Gas'], 'other'); // car fuel, not the home utility
+  assert.equal(L.DEFAULT_CATEGORY_AREAS['Gas & Electric'], 'gas');
+  assert.ok(!Object.hasOwn(L.DEFAULT_CATEGORY_AREAS, 'Uncategorized'));
+  assert.ok(!Object.hasOwn(L.DEFAULT_CATEGORY_AREAS, 'Travel & Vacation'));
 });
 
 test('a refund bigger than spending switches the split to dollars', () => {

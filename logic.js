@@ -10,6 +10,7 @@ const AREAS = [
   { id: 'housing', label: 'Housing' },
   { id: 'shopping', label: 'Shopping' },
   { id: 'coffee', label: 'Coffee shops' },
+  { id: 'auto', label: 'Auto maintenance' },
   { id: 'other', label: 'Everything else' },
   { id: 'excluded', label: 'Excluded' },
 ];
@@ -21,6 +22,7 @@ const DEFAULT_CATEGORY_AREAS = {
   Mortgage: 'housing',
   Shopping: 'shopping',
   'Coffee Shops': 'coffee',
+  'Auto Maintenance': 'auto',
   Transfer: 'excluded',
   'Credit Card Payment': 'excluded',
   'Balance Adjustments': 'excluded',
@@ -29,6 +31,20 @@ const DEFAULT_CATEGORY_AREAS = {
   'Business Income': 'excluded',
   'Other Income': 'excluded',
 };
+
+// Monarch's other standard spending categories, so only names it has never
+// seen get flagged. Left unmapped on purpose: Uncategorized, Travel & Vacation.
+for (const c of [
+  'Groceries', 'Restaurants & Bars',
+  'Gas', 'Auto Payment', 'Public Transit', 'Parking & Tolls', 'Taxi & Ride Shares',
+  'Home Improvement', 'Garbage', 'Water', 'Internet & Cable', 'Phone',
+  'Entertainment & Recreation', 'Personal', 'Pets', 'Fun Money',
+  'Clothing', 'Furniture & Housewares', 'Electronics',
+  'Child Care', 'Child Activities', 'Student Loans', 'Education',
+  'Medical', 'Dentist', 'Fitness', 'Haircuts & Grooming',
+  'Loan Repayment', 'Financial & Legal Services', 'Financial Fees', 'Cash & ATM', 'Insurance', 'Taxes',
+  'Gift', 'Charity', 'Check', 'Miscellaneous',
+]) DEFAULT_CATEGORY_AREAS[c] = 'other';
 
 // RFC 4180-style parser: quoted commas, doubled quotes, newlines inside quotes,
 // CRLF / LF / CR line endings, and a leading BOM. Returns an array of records.

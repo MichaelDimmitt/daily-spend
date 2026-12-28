@@ -33,8 +33,12 @@ To try it with fake data, pick `fixture.csv`.
 | Housing | Rent, Mortgage |
 | Shopping | Shopping |
 | Coffee shops | Coffee Shops |
+| Auto maintenance | Auto Maintenance |
 | Excluded | Transfer, Credit Card Payment, Balance Adjustments, Paychecks, Interest, Business Income, Other Income |
-| Everything else | Everything not listed above |
+| Everything else | Monarch's other standard spending categories (Groceries, Restaurants & Bars, Gas, Medical, …; see `logic.js`) |
+
+Categories not in the mapping, including Uncategorized and Travel & Vacation, are
+flagged under **Needs attention** so you can choose their area in the page.
 
 ## Input
 
