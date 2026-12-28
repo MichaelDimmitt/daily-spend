@@ -365,7 +365,7 @@
     const perDay = (cents) => `${formatMoney(cents / sh.days)}/day`;
     $('shelter-period').textContent = `${data ? 'Using the report period: ' : ''}${formatDate(start)} to ${formatDate(end)}: ${sh.days} day${sh.days === 1 ? '' : 's'}, counting both ends.`;
     $('shelter-total').textContent = `${perDay(sh.cents)} (${formatMoney(sh.cents)} over the period)`;
-    // Shown beside the heading only while the section is closed.
+    // Shown beside the heading, so it is visible with the section closed too.
     $('shelter-rollup').textContent = sh.entries.length ? perDay(sh.cents) : '';
 
     $('shelter-by-entry').replaceChildren(
@@ -613,7 +613,7 @@
     const g = incomeRates(gross, hours.hours);
     const l = incomeRates(leftoverCents, hours.hours);
     $('income-leftover').textContent = `Left over: ${formatMoney(l.year)}/year, ${formatMoney(l.month)}/month, ${formatMoney(l.hour)}/hour`;
-    $('income-rollup').textContent = `${formatMoney(l.year)}/year left over`;
+    $('income-rollup').textContent = `Left over: ${formatMoney(l.year)}/year`;
     $('income-rates').replaceChildren(
       ...[
         ['Year', 'year', 'yearly amounts'],
