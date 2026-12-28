@@ -47,3 +47,4 @@ h3 { margin-top: 1.5rem; }
 .field-error:empty { display: none; }
 #shelter-entries input[type="text"] { width: 100%; box-sizing: border-box; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.error pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); padding: 0.5rem; border: 1px solid var(--line); }

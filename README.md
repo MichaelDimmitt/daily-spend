@@ -79,6 +79,72 @@ Blank deductions count as $0. Items a pay stub lists only for information, such 
 Gtl or an employer 401(k) match, aren't taken from pay and aren't included.
 The boxes are saved in this browser; **Clear saved income** removes them.
 
+## Export and import
+
+Under **Move to another computer**, **Export** saves one CSV file
+(`daily-spend-export-YYYY-MM-DD.csv`) with your account labels, category changes,
+shelter entries, income boxes and, if a transactions CSV is loaded, those
+transactions. **The file includes your transactions and amounts, so keep it
+private.** It is written only when you click, and never sent anywhere.
+
+On the other computer, pick the file under **Import a daily-spend export**. The page
+checks every row, then says what it will replace (for example "2 account labels, 1
+category change, 2 shelter entries and 3 income boxes … 16 transactions") and
+changes nothing until you click **Replace with the file's data**. **Undo** puts back
+what you had, until you change anything else. A file with any bad row is not
+imported; each problem is listed by row number with the reason. A file with no
+transactions keeps the transactions already loaded.
+
+### Format ID
+
+Each file records a `format` ID, such as `2026-12-27-i8fn`: the date the format was
+made plus 4 random letters or digits. It's the `EXPORT_FORMAT` line in `logic.js`
+and changes only when the file format changes, so no setup or build step is needed,
+and a ZIP download works the same as a clone. Only a file with the same ID imports.
+
+When the IDs differ, the page refuses the file, says whether it's older or newer,
+and shows ready-to-copy git commands that find the code for the file's ID with
+`git log -S`. The random part keeps two branches from picking the same ID. See
+[MIGRATING.md](MIGRATING.md).
+
+### File format (2026-12-27-i8fn)
+
+One header row, then one row per item. `record_type` says what each row is, and each
+type uses only some columns; the rest must be blank.
+
+| record_type | Columns used | Meaning |
+|---|---|---|
+| `meta` | `key`, `value` | `app` (`daily-spend`), `format` (the ID above), `exported_at` (ISO time), `transactions_included` (`yes`/`no`), `transaction_count` |
+| `account_label` | `account`, `value` | `ch`, `cc` or `exclude` |
+| `category_area` | `category`, `area` | a category moved from its default area: `gas`, `housing`, `shopping`, `coffee`, `auto`, `other` or `excluded` |
+| `shelter_entry` | `label`, `value`, `area` | label and monthly amount exactly as typed (even if invalid), and `housing`, `gas` or `unreconciled`; in on-page order |
+| `income` | `key`, `value` | `gross`, `taxes`, `benefits`, `retirement`, `other` or `hours`, as typed |
+| `transaction` | `row`, `date`, `category`, `account`, `amount` | row number in the original CSV, `YYYY-MM-DD`, and amount in dollars like `-12.34` |
+| `malformed_row` | `row`, `value` | a row of the original CSV that wasn't counted, and why, so **Needs attention** matches |
+
+Fields are quoted when they contain `,`, `"` or a line break (inner quotes doubled),
+and lines end in CRLF. So that a spreadsheet never runs a label as a formula, a text
+field that starts with `=`, `+`, `-`, `@`, a tab, a line break or `'` gets one extra
+`'` in front, which import removes. Dates, amounts and row numbers are never changed,
+so `-1500.00` stays a number. An example with made-up data:
+
+```csv
+record_type,key,value,label,area,date,category,account,amount,row
+meta,app,daily-spend,,,,,,,
+meta,format,2026-12-27-i8fn,,,,,,,
+meta,exported_at,2026-12-27T18:00:00.000Z,,,,,,,
+meta,transactions_included,yes,,,,,,,
+meta,transaction_count,2,,,,,,,
+account_label,,ch,,,,,Chase Checking,,
+category_area,,,,shopping,,Llama Rental,,,
+shelter_entry,,"1,500.00","Rent, main unit",housing,,,,,
+shelter_entry,,'-5,Electric,gas,,,,,
+income,gross,"80,000",,,,,,,
+transaction,,,,,2026-01-01,Rent,Chase Checking,-1500.00,2
+transaction,,,,,2026-01-09,Llama Rental,Amex Gold,-25.00,15
+malformed_row,,"amount ""N/A"" is not a number like -12.34",,,,,,,13
+```
+
 ## Input
 
 Columns are matched by name. `Date`, `Category`, `Account` and `Amount` are
@@ -89,7 +155,8 @@ required. Dates must be `YYYY-MM-DD`, and amounts must look like `-12.34`
 
 A Content-Security-Policy meta tag (`default-src 'none'`, scripts and styles from
 this folder only) blocks all network access. CSV values are inserted with
-`textContent` only.
+`textContent` only. Transactions stay in memory unless you click **Export**, which
+writes them to a file on your computer.
 
 ## Develop
 

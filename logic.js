@@ -341,6 +341,278 @@ function incomeRates(yearlyCents, hoursPerWeek) {
   return { year: yearlyCents, month: yearlyCents / 12, day: yearlyCents / 365, hour: yearlyCents / (hoursPerWeek * 52) };
 }
 
+// Saved settings. These rules are shared by the page's loadSettings, which drops
+// bad values, and parseExport, which reports them by row.
+const ACCOUNT_TYPES = ['ch', 'cc', 'exclude'];
+const LABEL_MAX = 100;
+const AMOUNT_MAX = 20;
+const HOURS_MAX = 6;
+const INCOME_FIELDS = ['gross', ...INCOME_DEDUCTIONS.map((d) => d.id), 'hours'];
+
+function quote(s) {
+  s = String(s);
+  return JSON.stringify(s.length > 40 ? `${s.slice(0, 40)}…` : s);
+}
+
+function oneOf(what, value, ids) {
+  return ids.includes(value) ? null : `${what} ${quote(value)} is not one of ${ids.join(', ')}`;
+}
+
+function accountLabelError(type) {
+  return oneOf('type', type, ACCOUNT_TYPES);
+}
+
+function categoryAreaError(area) {
+  return oneOf('area', area, AREAS.map((a) => a.id));
+}
+
+function shelterEntryError(e) {
+  if (!e || typeof e.label !== 'string' || typeof e.amount !== 'string') return 'is not a shelter entry';
+  if (e.label.length > LABEL_MAX) return `label is longer than ${LABEL_MAX} characters`;
+  if (e.amount.length > AMOUNT_MAX) return `amount is longer than ${AMOUNT_MAX} characters`;
+  return oneOf('area', e.area, SHELTER_AREAS.map((a) => a.id));
+}
+
+function incomeError(key, value) {
+  if (!INCOME_FIELDS.includes(key)) return oneOf('income key', key, INCOME_FIELDS);
+  const max = key === 'hours' ? HOURS_MAX : AMOUNT_MAX;
+  if (typeof value !== 'string') return `${key} is not text`;
+  return value.length > max ? `${key} is longer than ${max} characters` : null;
+}
+
+function emptySettings() {
+  return { accountLabels: Object.create(null), categoryAreas: Object.create(null), shelter: [], income: Object.create(null) };
+}
+
+// Anything (parsed JSON) -> settings with every bad value dropped.
+function cleanSettings(saved) {
+  const clean = emptySettings();
+  saved = saved || {};
+  for (const [k, v] of Object.entries(saved.accountLabels || {})) if (!accountLabelError(v)) clean.accountLabels[k] = v;
+  for (const [k, v] of Object.entries(saved.categoryAreas || {})) if (!categoryAreaError(v)) clean.categoryAreas[k] = v;
+  for (const e of Array.isArray(saved.shelter) ? saved.shelter : []) {
+    if (!shelterEntryError(e)) clean.shelter.push({ label: e.label, amount: e.amount, area: e.area });
+  }
+  for (const k of INCOME_FIELDS) {
+    const v = saved.income && Object.hasOwn(saved.income, k) ? saved.income[k] : undefined;
+    if (v !== undefined && !incomeError(k, v)) clean.income[k] = v;
+  }
+  return clean;
+}
+
+// Export file: one CSV of settings and transactions. Give EXPORT_FORMAT a new ID
+// (today's date plus 4 random lowercase letters or digits) whenever the columns,
+// record types or their meaning change; git log -S finds the code for an ID (see
+// MIGRATING.md). Every format must keep the record_type, key and value columns and
+// the meta rows app and format, so older pages can still tell what a file is.
+const EXPORT_FORMAT = '2026-12-27-i8fn';
+const FORMAT_ID = /^\d{4}-\d{2}-\d{2}-[a-z0-9]{4}$/;
+const EXPORT_APP = 'daily-spend';
+const EXPORT_COLUMNS = ['record_type', 'key', 'value', 'label', 'area', 'date', 'category', 'account', 'amount', 'row'];
+const EXPORT_TEXT_COLUMNS = ['key', 'value', 'label', 'area', 'category', 'account']; // the rest are dates and numbers
+const EXPORT_RECORDS = {
+  meta: ['key', 'value'],
+  account_label: ['account', 'value'],
+  category_area: ['category', 'area'],
+  shelter_entry: ['label', 'value', 'area'],
+  income: ['key', 'value'],
+  transaction: ['row', 'date', 'category', 'account', 'amount'],
+  malformed_row: ['row', 'value'],
+};
+const EXPORT_META_KEYS = ['app', 'format', 'exported_at', 'transactions_included', 'transaction_count'];
+
+function csvField(s) {
+  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+// Spreadsheets run text starting with = + - @ tab CR or LF as a formula. Text
+// columns that start with one of those, or with ', get a leading ' that import
+// removes again. Dates, amounts and row numbers are never changed.
+function protectText(s) {
+  return /^[=+\-@\t\r\n']/.test(s) ? `'${s}` : s;
+}
+
+function unprotectText(s) {
+  return s.startsWith("'") ? s.slice(1) : s;
+}
+
+// -1234 -> "-12.34", the inverse of parseCents.
+function formatCents(cents) {
+  const abs = Math.abs(cents);
+  return `${cents < 0 ? '-' : ''}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+}
+
+// Settings + loaded data ({ transactions, malformed }, or null) -> CSV text with CRLF line endings.
+function serializeExport(settings, data, { exportedAt }) {
+  const lines = [EXPORT_COLUMNS];
+  const add = (type, fields) =>
+    lines.push(EXPORT_COLUMNS.map((c, i) => {
+      if (i === 0) return type;
+      if (!Object.hasOwn(fields, c)) return '';
+      return EXPORT_TEXT_COLUMNS.includes(c) ? protectText(fields[c]) : fields[c];
+    }));
+  const transactions = data ? data.transactions : [];
+  for (const [key, value] of [
+    ['app', EXPORT_APP], ['format', EXPORT_FORMAT], ['exported_at', exportedAt],
+    ['transactions_included', data ? 'yes' : 'no'], ['transaction_count', String(transactions.length)],
+  ]) add('meta', { key, value });
+  for (const [account, value] of Object.entries(settings.accountLabels)) add('account_label', { account, value });
+  for (const [category, area] of Object.entries(settings.categoryAreas)) add('category_area', { category, area });
+  for (const e of settings.shelter) add('shelter_entry', { label: e.label, value: e.amount, area: e.area });
+  for (const key of INCOME_FIELDS) if (Object.hasOwn(settings.income, key)) add('income', { key, value: settings.income[key] });
+  for (const t of transactions) {
+    add('transaction', { row: String(t.row), date: formatDate(t.day), category: t.category, account: t.account, amount: formatCents(t.cents) });
+  }
+  for (const m of data ? data.malformed : []) add('malformed_row', { row: String(m.row), value: m.reason });
+  return lines.map((l) => l.map(csvField).join(',')).join('\r\n') + '\r\n';
+}
+
+// parseCsv records -> { fatal, meta, settings, transactions, malformed, errors }.
+// fatal: not an export at all. meta: { format, exportedAt }.
+// A file in another format is returned with meta only and its rows unchecked.
+// transactions (and malformed) are null when the file has none.
+// errors: [{ row, reason }], with row null for a problem with the whole file.
+function parseExport(records) {
+  const result = { fatal: null, meta: null, settings: null, transactions: null, malformed: null, errors: [] };
+  const header = records[0] || [];
+  const fatal = (why) => ({ ...result, fatal: `This is not a daily-spend export: ${why}.` });
+  if (header[0] !== 'record_type') return fatal('its first column is not record_type');
+  const [keyAt, valueAt] = [header.indexOf('key'), header.indexOf('value')];
+  if (keyAt < 0 || valueAt < 0) return fatal('it has no key and value columns');
+  const found = Object.create(null);
+  for (const r of records) {
+    if (r[0] !== 'meta' || r.length <= Math.max(keyAt, valueAt)) continue;
+    const k = unprotectText(r[keyAt]);
+    if (!Object.hasOwn(found, k)) found[k] = unprotectText(r[valueAt]);
+  }
+  if (found.app !== EXPORT_APP) return fatal(`it has no meta row with app ${EXPORT_APP}`);
+  // Checked strictly: the ID is put into git commands for the user to copy.
+  if (!FORMAT_ID.test(found.format || '')) return fatal('its format meta row is missing or not an ID like 2026-12-27-a1b2');
+  result.meta = { format: found.format, exportedAt: found.exported_at || '' };
+  if (result.meta.format !== EXPORT_FORMAT) return result;
+
+  const fileError = (reason) => result.errors.push({ row: null, reason });
+  if (header.length !== EXPORT_COLUMNS.length || header.some((h, i) => h !== EXPORT_COLUMNS[i])) {
+    result.errors.push({ row: 1, reason: `the header must be ${EXPORT_COLUMNS.join(',')}` });
+    return result;
+  }
+  const settings = emptySettings();
+  const transactions = [];
+  const malformed = [];
+  const meta = Object.create(null);
+  const rows = new Set();
+  const positiveRow = (s) => (/^[1-9]\d{0,8}$/.test(s) ? Number(s) : null);
+  for (let r = 1; r < records.length; r++) {
+    const rec = records[r];
+    const bad = (reason) => result.errors.push({ row: r + 1, reason });
+    if (rec.every((f) => f.trim() === '')) continue; // blank line
+    if (rec.length !== EXPORT_COLUMNS.length) {
+      bad(`has ${rec.length} fields, expected ${EXPORT_COLUMNS.length}`);
+      continue;
+    }
+    const type = rec[0];
+    if (!Object.hasOwn(EXPORT_RECORDS, type)) {
+      bad(oneOf('record_type', type, Object.keys(EXPORT_RECORDS)));
+      continue;
+    }
+    const f = Object.create(null);
+    const extra = EXPORT_COLUMNS.filter((c, i) => {
+      if (i === 0) return false;
+      if (EXPORT_RECORDS[type].includes(c)) f[c] = EXPORT_TEXT_COLUMNS.includes(c) ? unprotectText(rec[i]) : rec[i];
+      else return rec[i] !== '';
+      return false;
+    });
+    if (extra.length) {
+      bad(`${type} rows leave ${extra.join(', ')} blank`);
+      continue;
+    }
+    const dup = (dict, key, what) => {
+      if (!Object.hasOwn(dict, key)) return false;
+      bad(`${what} ${quote(key)} appears more than once`);
+      return true;
+    };
+    const fail = (reason) => (reason ? (bad(reason), true) : false);
+    if (type === 'meta') {
+      if (!EXPORT_META_KEYS.includes(f.key)) bad(oneOf('meta key', f.key, EXPORT_META_KEYS));
+      else if (!dup(meta, f.key, 'meta key')) {
+        meta[f.key] = f.value;
+        if (f.key === 'transactions_included') fail(oneOf('transactions_included', f.value, ['yes', 'no']));
+        if (f.key === 'transaction_count' && !/^\d+$/.test(f.value)) bad('transaction_count is not a whole number');
+      }
+    } else if (type === 'account_label') {
+      if (!dup(settings.accountLabels, f.account, 'account') && !fail(accountLabelError(f.value))) settings.accountLabels[f.account] = f.value;
+    } else if (type === 'category_area') {
+      if (!dup(settings.categoryAreas, f.category, 'category') && !fail(categoryAreaError(f.area))) settings.categoryAreas[f.category] = f.area;
+    } else if (type === 'shelter_entry') {
+      const e = { label: f.label, amount: f.value, area: f.area };
+      if (!fail(shelterEntryError(e))) settings.shelter.push(e);
+    } else if (type === 'income') {
+      if (!dup(settings.income, f.key, 'income key') && !fail(incomeError(f.key, f.value))) settings.income[f.key] = f.value;
+    } else {
+      const row = positiveRow(f.row);
+      if (row === null) {
+        bad(`row ${quote(f.row)} is not a whole number from 1`);
+        continue;
+      }
+      if (rows.has(row)) {
+        bad(`row ${row} appears more than once`);
+        continue;
+      }
+      rows.add(row);
+      if (type === 'malformed_row') {
+        if (f.value === '') bad('malformed_row has no reason');
+        else malformed.push({ row, reason: f.value });
+        continue;
+      }
+      const day = parseDate(f.date);
+      const cents = parseCents(f.amount);
+      const [category, account] = [f.category.trim(), f.account.trim()];
+      if (day === null) bad(`date ${quote(f.date)} is not a valid YYYY-MM-DD date`);
+      else if (cents === null) bad(`amount ${quote(f.amount)} is not a number like -12.34`);
+      else if (!category) bad('category is blank');
+      else if (!account) bad('account is blank');
+      else transactions.push({ row, day, cents, category, account });
+    }
+  }
+  for (const k of EXPORT_META_KEYS) if (!Object.hasOwn(meta, k)) fileError(`the meta row ${k} is missing`);
+  const transactionRows = records.filter((r) => r[0] === 'transaction').length;
+  if (meta.transaction_count !== undefined && Number(meta.transaction_count) !== transactionRows) {
+    fileError(`transaction_count is ${meta.transaction_count}, but the file has ${transactionRows} transaction rows`);
+  }
+  if (meta.transactions_included === 'no' && rows.size) fileError('transactions_included is no, but the file has transaction rows');
+  if (meta.transactions_included === 'yes' && !transactionRows) fileError('transactions_included is yes, but the file has no transaction rows');
+  result.settings = settings;
+  if (meta.transactions_included === 'yes') [result.transactions, result.malformed] = [transactions, malformed];
+  return result;
+}
+
+// File and page format IDs -> what to do. Only the same format imports. The
+// date part tells older from newer; the same date with another suffix can't be ordered.
+function compareFormats(file, page) {
+  const [f, p] = [file.slice(0, 10), page.slice(0, 10)];
+  const format = file === page ? 'same' : f < p ? 'older' : f > p ? 'newer' : 'different';
+  return { format, canImport: format === 'same' };
+}
+
+// Commands for a format mismatch, run where this page's code is checked out (see
+// MIGRATING.md). The ID must already match FORMAT_ID, so it is safe inside the quotes.
+function migrationCommands(fileFormat) {
+  const first = (id) => `$(git log --all --reverse --format=%H -S "EXPORT_FORMAT = '${id}'" -- logic.js | head -n 1)`;
+  return [
+    '# List the commits that added and later replaced the file\'s format:',
+    `git fetch --all`,
+    `git log --all --reverse --format='%h %ad %s' --date=short -S "EXPORT_FORMAT = '${fileFormat}'" -- logic.js`,
+    '',
+    '# Option A: import with the code that made the file',
+    `git checkout ${first(fileFormat)}`,
+    '# open index.html, import the file, then come back:',
+    'git switch -',
+    '',
+    '# Option B: see how the export format changed, then convert the file',
+    `git diff ${first(fileFormat)} HEAD -- logic.js app.js`,
+  ].join('\n');
+}
+
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 });
 
@@ -364,5 +636,9 @@ if (typeof module !== 'undefined') {
     split, summarize, formatMoney, formatPercent, formatSplit,
     SHELTER_AREAS, SHELTER_MAX_CENTS, parseShelterAmount, prorateMonthly, summarizeShelter, reconcileShelter,
     INCOME_MAX_CENTS, INCOME_DEDUCTIONS, parseYearlyPay, parseHoursPerWeek, incomeLeftover, incomeRates,
+    ACCOUNT_TYPES, LABEL_MAX, AMOUNT_MAX, HOURS_MAX, INCOME_FIELDS,
+    accountLabelError, categoryAreaError, shelterEntryError, incomeError, emptySettings, cleanSettings,
+    EXPORT_FORMAT, FORMAT_ID, EXPORT_COLUMNS, csvField, protectText, unprotectText, formatCents,
+    serializeExport, parseExport, compareFormats, migrationCommands,
   };
 }
