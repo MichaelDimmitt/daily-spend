@@ -5,6 +5,8 @@
 (function () {
   const STORAGE_KEY = 'daily-spend:settings:v1';
   const $ = (id) => document.getElementById(id);
+  // A hosted copy doesn't publish MIGRATING.md, so link to the one GitHub renders.
+  const MIGRATING_URL = location.protocol === 'file:' ? 'MIGRATING.md' : 'https://github.com/MichaelDimmitt/daily-spend/blob/main/MIGRATING.md';
 
   let data = null; // { transactions, malformed, dataRows, accounts, categories, first, last }
   const settings = loadSettings();
@@ -443,10 +445,11 @@
         different: `It uses export format ${f}, and this page uses format ${p}. Import it with the code that made it (Option A), or convert the file to format ${p} (Option B).`,
       }[v.format];
       const link = el('a', 'MIGRATING.md');
-      link.href = 'MIGRATING.md';
+      link.href = MIGRATING_URL;
       const steps = el('div');
       steps.append(el('pre', migrationCommands(f)), el('p', 'The full steps, and a prompt for having an AI convert the file, are in '));
       steps.lastChild.append(link, '.');
+      steps.append(el('p', 'On the hosted page? It runs only the latest code from main, so clone the repo to run these commands.'));
       importError(`Not imported. ${what} Run these in this page's folder to find that code:`, steps);
       return;
     }
@@ -511,6 +514,7 @@
     });
   }
 
+  document.querySelectorAll('a[href="MIGRATING.md"]').forEach((a) => (a.href = MIGRATING_URL));
   $('page-version').textContent = `This page makes export format ${EXPORT_FORMAT}.`;
   $('export').addEventListener('click', onExport);
   $('import-file').addEventListener('change', onImportFile);

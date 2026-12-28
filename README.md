@@ -4,13 +4,19 @@ A local, no-AI page that shows your average daily spend by area from a Monarch
 Money transactions CSV, split by checking (`ch`) and credit card (`cc`).
 It has no server, no build step and makes no network requests.
 
+Use it at <https://michaeldimmitt.github.io/daily-spend/>, or download it and open
+`index.html`. The download is the most private option: it runs code you can read,
+while the hosted page runs whatever was last deployed from `main`. Either way your
+CSV is read in the browser and never uploaded.
+
 built with ai
 
 ![Daily spend dashboard showing per-day spend by area and the top Everything else categories](docs/dashboard.png)
 
 ## Use it
 
-1. Download or clone this folder and double-click `index.html`.
+1. Download or clone this folder and double-click `index.html`, or open the
+   [hosted page](https://michaeldimmitt.github.io/daily-spend/).
 2. Pick your Monarch transactions CSV. It is read in the tab and kept only in memory.
 3. Under **Accounts**, label each account `ch`, `cc` or `exclude`.
 4. Check **Needs attention**, and assign any unknown categories an area under **Categories**.
@@ -20,6 +26,9 @@ Only your account labels, category changes, shelter cost entries and income boxe
 are saved, in `localStorage`. If storage is blocked, the page still works and simply
 forgets them when you close it. **Clear saved shelter costs** and **Clear saved
 income** remove those (each with an Undo, until you change that section again).
+
+Saved settings belong to the site they were made on, so the downloaded page and
+the hosted page each keep their own. Use **Export** and **Import** to move them.
 
 To try it with fake data, pick `fixture.csv`.
 
@@ -105,7 +114,8 @@ and a ZIP download works the same as a clone. Only a file with the same ID impor
 When the IDs differ, the page refuses the file, says whether it's older or newer,
 and shows ready-to-copy git commands that find the code for the file's ID with
 `git log -S`. The random part keeps two branches from picking the same ID. See
-[MIGRATING.md](MIGRATING.md).
+[MIGRATING.md](MIGRATING.md). The hosted page runs only the latest code from
+`main`, so to use an older format, clone the repo and run the commands there.
 
 ### File format (2026-12-27-i8fn)
 
@@ -153,9 +163,9 @@ required. Dates must be `YYYY-MM-DD`, and amounts must look like `-12.34`
 
 ## Privacy
 
-A Content-Security-Policy meta tag (`default-src 'none'`, scripts and styles from
-this folder only) blocks all network access. CSV values are inserted with
-`textContent` only. Transactions stay in memory unless you click **Export**, which
+A Content-Security-Policy meta tag (`default-src 'none'`, scripts and styles only
+from this folder, or from this site when hosted) blocks all other network access.
+CSV values are inserted with `textContent` only. Transactions stay in memory unless you click **Export**, which
 writes them to a file on your computer.
 
 ## Develop
@@ -166,3 +176,27 @@ node --test
 
 No dependencies. `logic.js` holds the pure functions and loads both as a classic
 browser script and as a Node module. `app.js` wires up the page.
+
+## Deploy
+
+Each push to `main` runs `.github/workflows/pages.yml`, which runs the tests and,
+if they pass, publishes the page to GitHub Pages. Pull requests run the same tests
+and build without publishing. Only `index.html`, `style.css`,
+`logic.js`, `app.js` and `fixture.csv` are published. `scripts/build-site.sh` copies
+exactly those into a folder and fails if the folder then holds anything else, so
+local CSVs, tests, docs and `.git` can't be published. To see what would be
+published:
+
+```sh
+sh scripts/build-site.sh _site            # build, then check
+sh scripts/build-site.sh --check _site    # check only
+```
+
+- GitHub Pages lets browsers cache files for 10 minutes. The build adds a version
+  (`?v=…`, a checksum of the three files) to the script and stylesheet URLs in the
+  published `index.html`, so a new page never runs with an old `logic.js` or
+  `app.js`. The `index.html` in the repo is unchanged.
+- `MIGRATING.md` isn't published; the hosted page links to it on GitHub instead.
+- GitHub Pages can't send custom headers, so the hosted page has no
+  `frame-ancestors` (clickjacking) or `X-Content-Type-Options` protection. Those
+  can't be set from a meta tag, so the page doesn't pretend to.

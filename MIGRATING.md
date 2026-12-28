@@ -6,6 +6,10 @@ as the page imports normally. Otherwise the page refuses the file and shows the
 commands below with the file's ID filled in. Run them in the page's folder (a git
 clone). You then have two options.
 
+On the hosted page? It runs only the latest code from `main`, so clone the repo
+(`git clone https://github.com/MichaelDimmitt/daily-spend.git`) and run the
+commands there.
+
 ## Find the code for the file's format
 
 ```sh
