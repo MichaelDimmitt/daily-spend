@@ -328,6 +328,21 @@
     undo.focus();
   }
 
+  // Year, month, day and hour, counted as in the Income section.
+  function formatRates(r) {
+    return `${formatMoney(r.year)}/year, ${formatMoney(r.month)}/month, ${formatMoney(r.day)}/day, ${formatMoney(r.hour)}/hour`;
+  }
+
+  // Shelter costs per year, or null when there is no total. Shown beside the heading.
+  let shelterYearCents = null;
+
+  // Per hour uses Hours per week from Income, so this also runs when that box changes.
+  function renderShelterRollup() {
+    const hours = parseHoursPerWeek($('income-hours').value);
+    const r = shelterYearCents === null ? null : incomeRates(shelterYearCents, hours.error ? 1 : hours.hours);
+    $('shelter-rollup').textContent = !r ? '' : hours.error ? `${formatMoney(r.year)}/year, ${formatMoney(r.month)}/month, ${formatMoney(r.day)}/day` : formatRates(r);
+  }
+
   function renderShelter(report) {
     const [startInput, endInput] = [$('shelter-start'), $('shelter-end')];
     if (data) {
@@ -354,7 +369,9 @@
     const results = ['shelter-by-entry', 'shelter-by-area', 'shelter-compare'];
     if (start === null || end === null || end < start) {
       say($('shelter-warning'), 'Pick a start date on or before the end date.');
-      $('shelter-period').textContent = $('shelter-total').textContent = $('shelter-rollup').textContent = '';
+      $('shelter-period').textContent = $('shelter-total').textContent = '';
+      shelterYearCents = null;
+      renderShelterRollup();
       for (const id of results) $(id).replaceChildren();
       $('shelter-reconcile').hidden = true;
       return;
@@ -365,8 +382,8 @@
     const perDay = (cents) => `${formatMoney(cents / sh.days)}/day`;
     $('shelter-period').textContent = `${data ? 'Using the report period: ' : ''}${formatDate(start)} to ${formatDate(end)}: ${sh.days} day${sh.days === 1 ? '' : 's'}, counting both ends.`;
     $('shelter-total').textContent = `${perDay(sh.cents)} (${formatMoney(sh.cents)} over the period)`;
-    // Shown beside the heading, so it is visible with the section closed too.
-    $('shelter-rollup').textContent = sh.entries.length ? perDay(sh.cents) : '';
+    shelterYearCents = sh.entries.length ? (sh.cents / sh.days) * 365 : null;
+    renderShelterRollup();
 
     $('shelter-by-entry').replaceChildren(
       ...(sh.entries.length
@@ -599,6 +616,7 @@
     const hours = parseHoursPerWeek($('income-hours').value);
     say($('income-hours-error'), hours.error ? `Hours per week ${hours.error}.` : '');
     $('income-hours').setAttribute('aria-invalid', String(!!hours.error));
+    renderShelterRollup();
 
     const ready = !invalid && !hours.error && amounts.gross !== null;
     $('income-results').hidden = !ready;
@@ -613,7 +631,7 @@
     const g = incomeRates(gross, hours.hours);
     const l = incomeRates(leftoverCents, hours.hours);
     $('income-leftover').textContent = `Left over: ${formatMoney(l.year)}/year, ${formatMoney(l.month)}/month, ${formatMoney(l.hour)}/hour`;
-    $('income-rollup').textContent = `Left over: ${formatMoney(l.year)}/year`;
+    $('income-rollup').textContent = `Left over: ${formatRates(l)}`;
     $('income-rates').replaceChildren(
       ...[
         ['Year', 'year', 'yearly amounts'],
